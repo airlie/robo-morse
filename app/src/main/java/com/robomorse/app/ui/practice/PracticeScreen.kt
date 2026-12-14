@@ -80,7 +80,8 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE, native.eventTime, hardware = true)
-                    AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_SPACE -> vm.submitNow()
+                    // Enter or space with nothing typed is ignored, so a stray press never scores a blank group.
+                    AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_SPACE -> if (s.typed.isNotEmpty()) vm.submitNow()
                     AndroidKeyEvent.KEYCODE_ESCAPE ->
                         if (s.paused) vm.resume() else vm.pause()
                     else -> {

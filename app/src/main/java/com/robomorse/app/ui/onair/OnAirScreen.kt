@@ -77,7 +77,11 @@ fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
                     AndroidKeyEvent.KEYCODE_TAB -> vm.nextField()
-                    AndroidKeyEvent.KEYCODE_ENTER -> if (s.phase == OnAirPhase.OVER) vm.check() else vm.continueContact()
+                    // Enter with an empty log is ignored, so a stray press never marks every field wrong.
+                    AndroidKeyEvent.KEYCODE_ENTER -> when {
+                        s.phase != OnAirPhase.OVER -> vm.continueContact()
+                        s.values.any { it.isNotBlank() } -> vm.check()
+                    }
                     else -> {
                         val ch = native.unicodeChar.toChar()
                         if (ch.code == 0) return@onPreviewKeyEvent false

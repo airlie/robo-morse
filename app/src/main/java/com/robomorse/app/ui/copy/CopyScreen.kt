@@ -70,7 +70,8 @@ fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
-                    AndroidKeyEvent.KEYCODE_ENTER -> vm.submitNow()
+                    // Enter with nothing typed is ignored, so a stray press never scores a blank answer.
+                    AndroidKeyEvent.KEYCODE_ENTER -> if (s.typed.isNotEmpty()) vm.submitNow()
                     AndroidKeyEvent.KEYCODE_ESCAPE -> if (s.paused) vm.resume() else vm.pause()
                     else -> {
                         val ch = native.unicodeChar.toChar()
