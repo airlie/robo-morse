@@ -53,6 +53,8 @@ data class Settings(
     val ladderStartWpm: Int = 0,
     val ladderBest: Int = 0,
     val ladderBestPeak: Int = 0,
+    /** Beat the Jammer: most hits in one game. */
+    val jammerBest: Int = 0,
     /** Head copy: current level, and whether to use characters not yet learned. */
     val headLevel: String = "SHORT",
     val headAllChars: Boolean = false,
@@ -119,6 +121,7 @@ class SettingsRepository(private val context: Context) {
         val ladderStartWpm = intPreferencesKey("ladderStartWpm")
         val ladderBest = intPreferencesKey("ladderBest")
         val ladderBestPeak = intPreferencesKey("ladderBestPeak")
+        val jammerBest = intPreferencesKey("jammerBest")
         val headLevel = stringPreferencesKey("headLevel")
         val headAllChars = booleanPreferencesKey("headAllChars")
         val voiceLevel = stringPreferencesKey("voiceLevel")
@@ -217,6 +220,7 @@ class SettingsRepository(private val context: Context) {
             ladderStartWpm = this[K.ladderStartWpm] ?: d.ladderStartWpm,
             ladderBest = this[K.ladderBest] ?: d.ladderBest,
             ladderBestPeak = this[K.ladderBestPeak] ?: d.ladderBestPeak,
+            jammerBest = this[K.jammerBest] ?: d.jammerBest,
             headLevel = this[K.headLevel] ?: d.headLevel,
             headAllChars = this[K.headAllChars] ?: d.headAllChars,
             voiceLevel = this[K.voiceLevel] ?: d.voiceLevel,
@@ -269,6 +273,7 @@ class SettingsRepository(private val context: Context) {
             p[K.ladderStartWpm] = s.ladderStartWpm
             p[K.ladderBest] = s.ladderBest
             p[K.ladderBestPeak] = s.ladderBestPeak
+            p[K.jammerBest] = s.jammerBest
             p[K.headLevel] = s.headLevel
             p[K.headAllChars] = s.headAllChars
             p[K.voiceLevel] = s.voiceLevel

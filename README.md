@@ -68,11 +68,13 @@ See [PLAN.md](PLAN.md) for the full design, including the evidence behind each c
 - **Resting a character:** on a character's page in Stats, rest it for a while. It is left out
   of lessons, ICR sprints and Listen along and doesn't hold up new characters, so you can move
   on past a stubborn mix-up and bring it back later.
-- **Listen along:** hands-free and eyes-free, for when you are doing something else. A
-  learned character (or two) plays, there is a pause to name it in your head, then its name
-  is spoken and it plays again. Weaker characters come up more often. A switch puts the
-  name first instead, for getting to know new characters. It keeps playing with the phone
-  locked, with a notification to stop it. Nothing is scored or saved.
+- **Listen along:** hands-free and eyes-free, for when you are doing something else. Learned
+  characters (one to three at a time), words, abbreviations, Q codes or prosigns play, any
+  mix of them; there is a pause to name each in your head, then its name (and meaning) is
+  spoken and it plays again. Weaker characters come up more often. It can also put the name
+  first, for getting to know something new, or say nothing and just show the answer. It keeps
+  playing with the phone locked, as a media player on the lock screen with a Stop button.
+  Nothing is scored or saved.
 - **Say it:** hear a character, group or word and say it out loud, as a phonetic word
   ("Kilo") or letter name, using Android's speech recognizer. Untimed and hands-free: a
   short sound tells you right or wrong, a miss is spelled out ("Kilo", then K's sound),
@@ -100,6 +102,16 @@ See [PLAN.md](PLAN.md) for the full design, including the evidence behind each c
   pause when interrupted, and optional replay of missed characters.
 - **Sound:** pitch and volume (an even, decibel-scaled slider), and a "louder tone" option
   that rounds the tone towards a buzz so it carries in a noisy room on a phone speaker.
+  The louder tone has its own button on every practice screen, for when the room gets noisy
+  mid-session.
+- **Adding a character early:** a new character is offered when you are ready, but a quiet
+  button on a lesson's start and pause screens adds the next one sooner if you want to move on.
+
+**Just for fun**
+- **Beat the Jammer:** a small game. A rogue robot keys characters you have learned; tap
+  each one before its charge fills and your robot fires it back as dits and dahs. Each
+  Jammer you beat brings a tougher, faster one; three misses and it wins. Your best is kept,
+  and it doesn't touch your stats.
 
 **Sending**
 - On-screen **straight key** or **iambic paddle** (Mode A/B, with dit/dah memory).

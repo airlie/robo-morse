@@ -31,6 +31,8 @@ import com.robomorse.app.ui.onair.OnAirScreen
 import com.robomorse.app.ui.onair.OnAirViewModel
 import com.robomorse.app.ui.voice.VoiceScreen
 import com.robomorse.app.ui.listen.ListenScreen
+import com.robomorse.app.ui.game.JammerScreen
+import com.robomorse.app.ui.game.JammerViewModel
 import com.robomorse.app.ui.voice.VoiceViewModel
 import com.robomorse.app.ui.RoboMorseTheme
 import com.robomorse.app.ui.home.HomeScreen
@@ -86,6 +88,7 @@ private fun AppNav(c: AppContainer) {
                 onOnAir = { nav.navigate("onair") },
                 onVoice = { nav.navigate("voice") },
                 onListen = { nav.navigate("listen") },
+                onGame = { nav.navigate("game") },
                 onFreeSend = { nav.navigate("send/FREE") },
                 onEcho = { nav.navigate("send/ECHO") },
                 onStats = { nav.navigate("stats") },
@@ -132,6 +135,7 @@ private fun AppNav(c: AppContainer) {
         composable("onair") { OnAirScreen(viewModel { OnAirViewModel(c) }, onBack = { nav.popBackStack() }) }
         composable("voice") { VoiceScreen(viewModel { VoiceViewModel(c) }, onBack = { nav.popBackStack() }) }
         composable("listen") { ListenScreen(c, onBack = { nav.popBackStack() }) }
+        composable("game") { JammerScreen(viewModel { JammerViewModel(c) }, onBack = { nav.popBackStack() }) }
         composable("stats") {
             StatsScreen(
                 viewModel { StatsViewModel(c) },

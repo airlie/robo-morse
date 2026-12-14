@@ -126,6 +126,7 @@ fun HomeScreen(
     onOnAir: () -> Unit,
     onVoice: () -> Unit,
     onListen: () -> Unit,
+    onGame: () -> Unit,
     onRefresher: () -> Unit,
     onFreeSend: () -> Unit,
     onEcho: () -> Unit,
@@ -234,6 +235,16 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f),
             )
         }
+
+        SectionTitle("Just for fun", null)
+        ModeTile(
+            title = "Beat the Jammer",
+            motif = "J",
+            body = "A rogue robot is jamming the band. Copy its signals to fire them back.",
+            onClick = onGame,
+            modifier = Modifier.fillMaxWidth(),
+            compact = true,
+        )
 
         SectionTitle("Your characters", null)
         Card(Modifier.fillMaxWidth()) {
