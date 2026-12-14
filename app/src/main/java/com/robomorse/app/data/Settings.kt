@@ -65,6 +65,23 @@ data class Settings(
     val answerSounds: Boolean = true,
     /** Soft-clip the tone so it carries in a noisy room (less pure, but much louder on a phone speaker). */
     val louderTone: Boolean = false,
+    /** Lessons: space the characters of a group to match how fast you answer. */
+    val pacedGroups: Boolean = true,
+    /** The gap between characters that pacing reached last time, in ms (0: not measured yet). */
+    val kochPaceMs: Int = 0,
+    /** Listen along: play the sound before saying its name (false: name first). */
+    val listenSoundFirst: Boolean = true,
+    /** Listen along: characters per item (1 or 2). */
+    val listenSize: Int = 1,
+    /** Learned characters set aside for now, left out of lessons (see PracticeSession). */
+    val restingChars: String = "",
+    /** Look for a newer release on GitHub now and then. */
+    val updateCheck: Boolean = true,
+    /** When the last automatic update check ran (ms). */
+    val lastUpdateCheckMs: Long = 0,
+    /** The latest release version the last check found, and one the learner dismissed on Home. */
+    val latestVersion: String = "",
+    val dismissedUpdate: String = "",
 )
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -107,6 +124,15 @@ class SettingsRepository(private val context: Context) {
         val kochGroupLength = intPreferencesKey("kochGroupLength")
         val answerSounds = booleanPreferencesKey("answerSounds")
         val louderTone = booleanPreferencesKey("louderTone")
+        val pacedGroups = booleanPreferencesKey("pacedGroups")
+        val kochPaceMs = intPreferencesKey("kochPaceMs")
+        val listenSoundFirst = booleanPreferencesKey("listenSoundFirst")
+        val listenSize = intPreferencesKey("listenSize")
+        val restingChars = stringPreferencesKey("restingChars")
+        val updateCheck = booleanPreferencesKey("updateCheck")
+        val lastUpdateCheckMs = longPreferencesKey("lastUpdateCheckMs")
+        val latestVersion = stringPreferencesKey("latestVersion")
+        val dismissedUpdate = stringPreferencesKey("dismissedUpdate")
     }
 
     val settings: Flow<Settings> = context.dataStore.data.map { p -> p.toSettings() }
@@ -195,6 +221,15 @@ class SettingsRepository(private val context: Context) {
             kochGroupLength = this[K.kochGroupLength] ?: d.kochGroupLength,
             answerSounds = this[K.answerSounds] ?: d.answerSounds,
             louderTone = this[K.louderTone] ?: d.louderTone,
+            pacedGroups = this[K.pacedGroups] ?: d.pacedGroups,
+            kochPaceMs = this[K.kochPaceMs] ?: d.kochPaceMs,
+            listenSoundFirst = this[K.listenSoundFirst] ?: d.listenSoundFirst,
+            listenSize = this[K.listenSize] ?: d.listenSize,
+            restingChars = this[K.restingChars] ?: d.restingChars,
+            updateCheck = this[K.updateCheck] ?: d.updateCheck,
+            lastUpdateCheckMs = this[K.lastUpdateCheckMs] ?: d.lastUpdateCheckMs,
+            latestVersion = this[K.latestVersion] ?: d.latestVersion,
+            dismissedUpdate = this[K.dismissedUpdate] ?: d.dismissedUpdate,
         )
     }
 
@@ -237,6 +272,15 @@ class SettingsRepository(private val context: Context) {
             p[K.kochGroupLength] = s.kochGroupLength
             p[K.answerSounds] = s.answerSounds
             p[K.louderTone] = s.louderTone
+            p[K.pacedGroups] = s.pacedGroups
+            p[K.kochPaceMs] = s.kochPaceMs
+            p[K.listenSoundFirst] = s.listenSoundFirst
+            p[K.listenSize] = s.listenSize
+            p[K.restingChars] = s.restingChars
+            p[K.updateCheck] = s.updateCheck
+            p[K.lastUpdateCheckMs] = s.lastUpdateCheckMs
+            p[K.latestVersion] = s.latestVersion
+            p[K.dismissedUpdate] = s.dismissedUpdate
         }
     }
 }

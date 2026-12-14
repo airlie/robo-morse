@@ -9,7 +9,12 @@ package com.robomorse.core
  * extra time needed to reach [effWpm] is spread over the gaps between characters and
  * between words (3/19 and 7/19 of the total delay).
  */
-data class MorseTiming(val charWpm: Double, val effWpm: Double = charWpm) {
+data class MorseTiming(
+    val charWpm: Double,
+    val effWpm: Double = charWpm,
+    /** At least this much silence between characters (see [GroupPacer]). */
+    val minCharGapMs: Double = 0.0,
+) {
     init {
         require(charWpm > 0 && effWpm > 0) { "Speeds must be positive" }
     }
@@ -20,9 +25,9 @@ data class MorseTiming(val charWpm: Double, val effWpm: Double = charWpm) {
 
     private val farnsworth: Boolean get() = effWpm < charWpm
 
-    /** Gap between characters. */
+    /** Gap between characters, never less than [minCharGapMs]. */
     val charGapMs: Double
-        get() = if (!farnsworth) 3 * ditMs else 1000.0 * 3 * totalDelaySeconds / 19
+        get() = maxOf(if (!farnsworth) 3 * ditMs else 1000.0 * 3 * totalDelaySeconds / 19, minCharGapMs)
 
     /** Gap between words. */
     val wordGapMs: Double

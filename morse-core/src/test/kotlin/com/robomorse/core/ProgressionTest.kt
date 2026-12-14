@@ -87,13 +87,21 @@ class ProgressionTest {
     @Test
     fun pairDrillAlternatesAndEnds() {
         val d = PairDrill('K', 'M', Random(1))
-        val seq = (1..30).map { d.next() }
+        val seq = (1..30).map { d.next().single() }
         assertTrue(seq.all { it == 'K' || it == 'M' })
         seq.windowed(3).forEach { assertFalse(it.toSet().size == 1, seq.toString()) }
         val e = PairDrill('K', 'M', Random(1))
-        repeat(7) { e.record(true) }
+        repeat(7) { assertFalse(e.record(true)) }
         assertFalse(e.finished)
+        // 7 of 8 right one at a time: on to short groups, not finished yet.
+        assertTrue(e.record(false))
+        assertTrue(e.inGroups)
+        assertFalse(e.finished)
+        repeat(10) { val g = e.next(); assertTrue(g.length in 2..3 && g.all { it == 'K' || it == 'M' }, g) }
+        repeat(3) { e.record(true) }
         e.record(false)
+        assertFalse(e.passed)
+        e.record(true)
         assertTrue(e.passed)
         val f = PairDrill('K', 'M')
         repeat(PairDrill.MAX_ITEMS) { f.record(it % 2 == 0) }
@@ -119,5 +127,35 @@ class WorstPairTest {
         assertNull(PairDrill.worstPair(diluted, learned))
         // Misses with no answer, or answers outside the learned set, aren't mix-ups.
         assertNull(PairDrill.worstPair(List(6) { 'K' to null } + List(6) { 'K' to 'X' }, learned))
+    }
+}
+
+class RestingTest {
+    private val order = Curriculum.KOCH_ORDER_LCWO
+
+    @Test
+    fun restingCharactersAreLeftOutAndDontBlockUnlocking() {
+        val learned = order.take(4)
+        val rest = learned[2]
+        val solid = learned.associate { it to ItemStats(it, acc = 0.97, rtMs = 450.0, attempts = 200, correct = 194) } +
+            (rest to ItemStats(rest, acc = 0.5, rtMs = 1500.0, attempts = 200, correct = 100))
+        val s = PracticeSession(PracticeMode.KOCH, order, 4, solid, random = Random(2), startGroupLength = MAX_GROUP_LENGTH, resting = setOf(rest))
+        assertFalse(rest in s.active)
+        repeat(40) {
+            val p = s.nextPrompt()
+            assertFalse(rest in p, p)
+            s.submit(p, p.map { Answer(it, 400.0) })
+        }
+        assertTrue(s.unlockReady(), "a weak resting character doesn't hold up the next one")
+        val without = PracticeSession(PracticeMode.KOCH, order, 4, solid, random = Random(2), startGroupLength = MAX_GROUP_LENGTH)
+        repeat(40) { val p = without.nextPrompt(); without.submit(p, p.map { Answer(if (it == rest) learned[0] else it, 400.0) }) }
+        assertFalse(without.unlockReady())
+    }
+
+    @Test
+    fun alwaysKeepsTwoInPlay() {
+        val s = PracticeSession(PracticeMode.KOCH, order, 2, emptyMap(), resting = setOf(order[0]))
+        assertEquals(2, s.active.size)
+        assertTrue(s.restingChars.isEmpty())
     }
 }

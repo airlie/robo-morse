@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
 import com.robomorse.app.AppContainer
 import com.robomorse.app.data.Settings
 import com.robomorse.app.data.minutesByDay
@@ -71,7 +72,14 @@ data class HomeState(
 /** After this many days away, the home screen suggests a refresher. */
 const val REFRESHER_AFTER_DAYS = 5
 
-class HomeViewModel(c: AppContainer) : ViewModel() {
+class HomeViewModel(private val c: AppContainer) : ViewModel() {
+    /** A newer release found by the update check, or null. */
+    fun newerVersion(s: com.robomorse.app.data.Settings): String? = c.updates.newer(s.latestVersion, s.dismissedUpdate)
+
+    fun dismissUpdate(version: String) {
+        viewModelScope.launch { c.settings.update { it.copy(dismissedUpdate = version) } }
+    }
+
     val state: StateFlow<HomeState> = combine(c.settings.settings, c.repository.stats, c.repository.sessions) { s, stats, sessions ->
         val today = LocalDate.now()
         val days = practiceDays(sessions)
@@ -117,6 +125,7 @@ fun HomeScreen(
     onLadder: () -> Unit,
     onOnAir: () -> Unit,
     onVoice: () -> Unit,
+    onListen: () -> Unit,
     onRefresher: () -> Unit,
     onFreeSend: () -> Unit,
     onEcho: () -> Unit,
@@ -134,6 +143,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Header(onStats, onSettings)
+        vm.newerVersion(s.settings)?.let { v -> UpdateCard(v, onDismiss = { vm.dismissUpdate(v) }) }
         TodayCard(s)
 
         if (suggestRefresher) WelcomeBackCard(away!!, onRefresher)
@@ -177,6 +187,14 @@ fun HomeScreen(
             motif = "R",
             body = "Back after a break? Rebuild your characters two at a time.",
             onClick = onRefresher,
+            modifier = Modifier.fillMaxWidth(),
+            compact = true,
+        )
+        ModeTile(
+            title = "Listen along",
+            motif = "L",
+            body = "Hands-free while you do something else: hear a character, then its name.",
+            onClick = onListen,
             modifier = Modifier.fillMaxWidth(),
             compact = true,
         )
@@ -227,8 +245,14 @@ fun HomeScreen(
                 CharacterMap(s.settings.kochOrder, s.tiers, onClick = onCharacter)
                 TierLegend()
                 Text("Next goal: ${s.nextGoal}", style = MaterialTheme.typography.bodyMedium)
+                if (s.settings.restingChars.isNotEmpty()) {
+                    Text(
+                        "Resting: ${s.settings.restingChars.toList().joinToString(" ")}. Tap it to bring it back.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 Text(
-                    "Tap any character to hear it.",
+                    "Tap any character to hear it, or to rest it for a while.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -389,6 +413,24 @@ private fun ModeTile(
             MorsePattern(motif, unit = 5.dp, color = MaterialTheme.colorScheme.secondary)
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(body, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun UpdateCard(version: String, onDismiss: () -> Unit) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Robo Morse $version is available", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Download the APK from the release page and open it to install over this version. Your progress stays.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Row {
+                TextButton(onClick = { uri.openUri(com.robomorse.app.update.Updates.RELEASES_PAGE) }) { Text("Open release page") }
+                TextButton(onClick = onDismiss) { Text("Not now") }
+            }
         }
     }
 }

@@ -10,6 +10,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -28,6 +30,7 @@ import com.robomorse.app.ui.ladder.LadderViewModel
 import com.robomorse.app.ui.onair.OnAirScreen
 import com.robomorse.app.ui.onair.OnAirViewModel
 import com.robomorse.app.ui.voice.VoiceScreen
+import com.robomorse.app.ui.listen.ListenScreen
 import com.robomorse.app.ui.voice.VoiceViewModel
 import com.robomorse.app.ui.RoboMorseTheme
 import com.robomorse.app.ui.home.HomeScreen
@@ -64,6 +67,7 @@ private fun AppNav(c: AppContainer) {
     val initial by produceState<Settings?>(null) { value = c.settings.current() }
     val start = initial ?: run { Box(Modifier.fillMaxSize()); return }
     val nav = rememberNavController()
+    val scope = rememberCoroutineScope()
     val settings by c.settings.settings.collectAsStateWithLifecycle(initialValue = start)
 
     NavHost(nav, startDestination = if (start.onboarded) "home" else "onboarding") {
@@ -81,6 +85,7 @@ private fun AppNav(c: AppContainer) {
                 onLadder = { nav.navigate("ladder") },
                 onOnAir = { nav.navigate("onair") },
                 onVoice = { nav.navigate("voice") },
+                onListen = { nav.navigate("listen") },
                 onFreeSend = { nav.navigate("send/FREE") },
                 onEcho = { nav.navigate("send/ECHO") },
                 onStats = { nav.navigate("stats") },
@@ -126,6 +131,7 @@ private fun AppNav(c: AppContainer) {
         composable("ladder") { LadderScreen(viewModel { LadderViewModel(c) }, onBack = { nav.popBackStack() }) }
         composable("onair") { OnAirScreen(viewModel { OnAirViewModel(c) }, onBack = { nav.popBackStack() }) }
         composable("voice") { VoiceScreen(viewModel { VoiceViewModel(c) }, onBack = { nav.popBackStack() }) }
+        composable("listen") { ListenScreen(c, onBack = { nav.popBackStack() }) }
         composable("stats") {
             StatsScreen(
                 viewModel { StatsViewModel(c) },
@@ -135,7 +141,19 @@ private fun AppNav(c: AppContainer) {
         }
         composable("char/{ch}") { entry ->
             val ch = entry.arguments?.getString("ch")?.toIntOrNull()?.toChar() ?: 'K'
-            CharacterDetailScreen(viewModel { StatsViewModel(c) }, ch, onBack = { nav.popBackStack() })
+            val learned = ch in com.robomorse.core.Curriculum.learned(settings.kochOrder, settings.learnedCount)
+            CharacterDetailScreen(
+                viewModel { StatsViewModel(c) }, ch, onBack = { nav.popBackStack() },
+                resting = if (learned) ch in settings.restingChars else null,
+                onRest = { rest ->
+                    scope.launch {
+                        c.settings.update { s ->
+                            val set = s.restingChars.toSet().let { if (rest) it + ch else it - ch }
+                            s.copy(restingChars = set.sorted().joinToString(""))
+                        }
+                    }
+                },
+            )
         }
         composable("settings") { SettingsScreen(c, onBack = { nav.popBackStack() }) }
         composable("send/{mode}", arguments = listOf(navArgument("mode") { type = NavType.StringType })) { entry ->

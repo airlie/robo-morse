@@ -48,9 +48,16 @@ class PracticeSession(
     private val random: Random = Random.Default,
     /** Koch lessons: the group length to start at (see [groupLength]). */
     startGroupLength: Int = MAX_GROUP_LENGTH,
+    /**
+     * Learned characters set aside for now: left out of what is played and of the checks
+     * before a new character is offered, so the learner can move on past a mix-up and come
+     * back to it. Ignored if fewer than two characters would be left.
+     */
+    resting: Set<Char> = emptySet(),
 ) {
     private val learnedList = Curriculum.learned(kochOrder, learnedCount).toMutableList()
     val learned: List<Char> get() = learnedList
+    private val resting: Set<Char> = resting.takeIf { r -> learnedList.count { it !in r } >= 2 } ?: emptySet()
 
     private val stats = HashMap<Char, ItemStats>().apply {
         putAll(initialStats)
@@ -74,8 +81,14 @@ class PracticeSession(
     private var returnedBatch: List<Char> = learnedList.take(activeCount)
     private val stageWindow = ArrayDeque<Boolean>()
 
-    /** Characters currently being drilled: all learned ones, except partway through a refresher. */
-    val active: List<Char> get() = if (mode == PracticeMode.REFRESH) learnedList.take(activeCount) else learnedList
+    /** Characters currently being drilled: learned ones not resting, and partway through a refresher only those back so far. */
+    val active: List<Char> get() {
+        val inPlay = if (mode == PracticeMode.REFRESH) learnedList.take(activeCount) else learnedList
+        return inPlay.filter { it !in resting }.takeIf { it.size >= 2 } ?: inPlay
+    }
+
+    /** The resting characters actually left out (see the constructor). */
+    val restingChars: Set<Char> get() = resting
 
     /** Refresher only: every learned character is back and the last stage went well. */
     var refresherComplete: Boolean = false
@@ -168,7 +181,7 @@ class PracticeSession(
             if (out[i] != ' ') continue
             var pick: Char
             var tries = 0
-            val focus = newFocusLeft > 0 && others.isNotEmpty()
+            val focus = newFocusLeft > 0 && others.isNotEmpty() && newest in w
             if (newFocusLeft > 0) newFocusLeft--
             do {
                 pick = when {
@@ -309,10 +322,10 @@ class PracticeSession(
         val windowAcc = unlockWindow.count { it }.toDouble() / unlockWindow.size
         if (windowAcc < config.unlockAccuracy) return false
         val scale = speedScale()
-        if (learnedList.any { LearnerModel.mastery(statsFor(it), scale, config) < config.unlockMinMastery }) return false
+        if (active.any { LearnerModel.mastery(statsFor(it), scale, config) < config.unlockMinMastery }) return false
         // A Koch lesson first builds back up to longer groups.
         if (mode == PracticeMode.KOCH && groupLength < UNLOCK_MIN_GROUP_LENGTH) return false
-        return statsFor(learnedList.last()).acc >= config.unlockNewestAccuracy
+        return statsFor(active.last()).acc >= config.unlockNewestAccuracy
     }
 
     /**

@@ -17,11 +17,16 @@ class AppContainer(app: Application) {
     val voice = com.robomorse.app.audio.VoiceListener(app)
     /** Text-to-speech, started on first use. */
     val speaker by lazy { com.robomorse.app.audio.Speaker(app) }
+    /** Listen along, which outlives its screen. */
+    val listen by lazy { com.robomorse.app.listen.ListenAlong(app, this) }
+    val updates = com.robomorse.app.update.Updates(app, settings)
 
     init {
         // Tone settings that every player reads as it makes sound.
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
             .launch { settings.settings.collect { player.louder = it.louderTone; sidetone.louder = it.louderTone } }
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+            .launch { updates.checkIfDue() }
     }
 
     /** Hand-off from the practice screen to the summary screen. */

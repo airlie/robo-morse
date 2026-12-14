@@ -3,11 +3,16 @@ package com.robomorse.core
 import kotlin.random.Random
 
 /**
- * A short focused drill on two characters you keep mixing up: one character at a time,
- * always one of the two, so every answer is a straight choice between them. Contrasting
- * the two directly, with feedback, is how confusable sounds are best told apart.
+ * A short focused drill on two characters you keep mixing up. First one character at a
+ * time, always one of the two, so every answer is a straight choice between them:
+ * contrasting the two directly, with feedback, is how confusable sounds are best told
+ * apart. Then short groups of just those two (RKR), because a pair that is easy one at a
+ * time can still get swapped in a group, where the learner hears which sounds match but
+ * puts the names on the wrong ones.
  *
- * It ends once [PASS] of the last [WINDOW] answers are right, or after [MAX_ITEMS].
+ * The single stage ends once [PASS] of the last [WINDOW] answers are right, the group
+ * stage once [GROUP_PASS] of the last [GROUP_WINDOW] groups are all right. The drill
+ * stops after [MAX_ITEMS] prompts either way.
  */
 class PairDrill(val a: Char, val b: Char, private val random: Random = Random.Default) {
     private val recent = ArrayDeque<Boolean>()
@@ -18,12 +23,23 @@ class PairDrill(val a: Char, val b: Char, private val random: Random = Random.De
     var correct: Int = 0
         private set
 
-    /** Last [WINDOW] answers were good enough. */
-    val passed: Boolean get() = recent.size >= WINDOW && recent.count { it } >= PASS
+    /** True once the drill has moved on to short groups. */
+    var inGroups: Boolean = false
+        private set
+
+    private val singlesPassed: Boolean get() = recent.size >= WINDOW && recent.count { it } >= PASS
+
+    /** Both stages were good enough. */
+    val passed: Boolean get() = inGroups && recent.size >= GROUP_WINDOW && recent.count { it } >= GROUP_PASS
     val finished: Boolean get() = passed || items >= MAX_ITEMS
 
+    /** The next prompt: one character, or in the group stage two or three. */
+    fun next(): String =
+        if (!inGroups) nextChar().toString()
+        else String(CharArray(if (random.nextBoolean()) 2 else 3) { nextChar() })
+
     /** The next character, never the same one three times running. */
-    fun next(): Char {
+    private fun nextChar(): Char {
         val n = history.size
         val pick = if (n >= 2 && history[n - 1] == history[n - 2]) {
             if (history[n - 1] == a) b else a
@@ -32,17 +48,29 @@ class PairDrill(val a: Char, val b: Char, private val random: Random = Random.De
         return pick
     }
 
-    fun record(right: Boolean) {
+    /**
+     * Records one prompt: [right] if every character in it was right. Returns true if
+     * this answer moved the drill on to groups.
+     */
+    fun record(right: Boolean): Boolean {
         items++
         if (right) correct++
         recent.addLast(right)
         while (recent.size > WINDOW) recent.removeFirst()
+        if (!inGroups && singlesPassed) {
+            inGroups = true
+            recent.clear()
+            return true
+        }
+        return false
     }
 
     companion object {
         const val WINDOW = 8
         const val PASS = 7
-        const val MAX_ITEMS = 24
+        const val GROUP_WINDOW = 5
+        const val GROUP_PASS = 4
+        const val MAX_ITEMS = 36
 
         /** Mixed up at least this often, and in at least this share of answers on the two, to earn a warm-up drill. */
         const val WARMUP_MIN_MIXUPS = 4

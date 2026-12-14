@@ -42,9 +42,16 @@ See [PLAN.md](PLAN.md) for the full design, including the evidence behind each c
   arrives, with half the picks on the new one at first. A new character is offered only
   once groups are long again. Tap a letter you've typed to change it. Includes
   introductions of new characters and between-session speed adjustment.
+- **Paced groups:** within a group, the space between characters matches how long you
+  usually take to type one (about your slowest quarter of recent answers), so you don't fall
+  behind and have to hold letters in memory. It shrinks back to normal spacing as you get
+  quicker, and is never more than 2 seconds. Very slow answers (over 3 seconds, likely a
+  distraction) are left out. Characters themselves stay at full speed.
 - **Mix-up drill:** mix up the same two characters 3 times in 30 answers and the lesson
   pauses for a short focused drill: hear them side by side, then just those two, one at a
-  time, until 7 of 8 are right. A lesson opens with the same drill as a warm-up when a pair
+  time until 7 of 8 are right, then in short groups (RKR) until 4 of 5 groups are right.
+  If a whole group comes back with two letters' names swapped (RRKK typed KKRR), the lesson
+  says so and plays the two side by side. A lesson opens with the same drill as a warm-up when a pair
   has been mixed up often lately, and Stats offers a drill on each of your worst pairs.
 - **ICR sprint:** one character at a time, timed from the moment its sound ends, with a
   few seconds' automatic rest every 20 characters and a full breather less often.
@@ -58,6 +65,14 @@ See [PLAN.md](PLAN.md) for the full design, including the evidence behind each c
 - **Head copy:** a word or phrase plays with nothing to type, then you pick it from four
   look-alike choices (for example HAS, HAD, HIS, WAS). Levels run from short words to
   contact phrases.
+- **Resting a character:** on a character's page in Stats, rest it for a while. It is left out
+  of lessons, ICR sprints and Listen along and doesn't hold up new characters, so you can move
+  on past a stubborn mix-up and bring it back later.
+- **Listen along:** hands-free and eyes-free, for when you are doing something else. A
+  learned character (or two) plays, there is a pause to name it in your head, then its name
+  is spoken and it plays again. Weaker characters come up more often. A switch puts the
+  name first instead, for getting to know new characters. It keeps playing with the phone
+  locked, with a notification to stop it. Nothing is scored or saved.
 - **Say it:** hear a character, group or word and say it out loud, as a phonetic word
   ("Kilo") or letter name, using Android's speech recognizer. Untimed and hands-free: a
   short sound tells you right or wrong, a miss is spelled out ("Kilo", then K's sound),
@@ -101,8 +116,10 @@ See [PLAN.md](PLAN.md) for the full design, including the evidence behind each c
   history, and a confusion heatmap.
 - An optional daily reminder, skipped if you've already practiced.
 
-Everything runs offline, with no account. Data stays on the device unless you choose to
-share it: Settings → Back up or share saves all progress and settings (without your
+Everything runs offline, with no account. The one exception is an update check (on by
+default, off in Settings → Updates, with a "Check now" button instead): once a day it asks
+GitHub for the latest release and shows it on Home if newer, sending nothing about you.
+Data stays on the device unless you choose to share it: Settings → Back up or share saves all progress and settings (without your
 callsign) to a JSON file and opens Android's share menu, and Restore loads such a file,
 for example on a new phone.
 

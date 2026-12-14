@@ -178,6 +178,13 @@ fun SettingsScreen(c: AppContainer, onBack: () -> Unit) {
 
         HorizontalDivider()
         Section("Pacing")
+        ToggleRow("Space letters to match your typing", s.pacedGroups) { on -> update { it.copy(pacedGroups = on) } }
+        Text(
+            "In lesson groups, waits about as long between letters as you need to type one, so you " +
+                "don't fall behind. The space shrinks back to normal as you get quicker. " +
+                if (s.kochPaceMs > 0) "Now about %.1f s.".format(s.kochPaceMs / 1000f) else "",
+            style = MaterialTheme.typography.bodySmall,
+        )
         SliderRow(
             "Pause between groups", "%.1f s".format(s.groupGapMs / 1000f),
             s.groupGapMs / 1000f, 0.5f..4f, 6,
@@ -207,6 +214,10 @@ fun SettingsScreen(c: AppContainer, onBack: () -> Unit) {
         ToggleRow("Key vibration", s.haptics) { on -> update { it.copy(haptics = on) } }
         ToggleRow("Show the pattern of missed characters", s.showPatternOnMiss) { on -> update { it.copy(showPatternOnMiss = on) } }
         ToggleRow("Right/wrong sounds in lessons and ICR", s.answerSounds) { on -> update { it.copy(answerSounds = on) } }
+
+        HorizontalDivider()
+        Section("Updates")
+        UpdateSection(c, s.updateCheck, s.latestVersion) { on -> update { it.copy(updateCheck = on) } }
 
         HorizontalDivider()
         Section("Progress")
@@ -318,5 +329,37 @@ fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+@Composable
+private fun UpdateSection(c: AppContainer, auto: Boolean, latest: String, onAuto: (Boolean) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    ToggleRow("Check for new versions", auto, onAuto)
+    Text(
+        "Once a day, asks GitHub for the latest release and shows it on Home if it's newer. Nothing about you or " +
+            "your practice is sent. Turn it off and check yourself whenever you like.",
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        OutlinedButton(enabled = !checking, onClick = {
+            checking = true
+            result = null
+            scope.launch {
+                result = runCatching { c.updates.check() }.fold(
+                    onSuccess = { r -> if (r != null) "Version ${r.version} is available." else "You have the latest version." },
+                    onFailure = { "Couldn't reach GitHub. Check your connection, or open the release page." },
+                )
+                checking = false
+            }
+        }) { Text(if (checking) "Checking…" else "Check now") }
+        TextButton(onClick = { uri.openUri(com.robomorse.app.update.Updates.RELEASES_PAGE) }) { Text("Release page") }
+    }
+    result?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
+    if (result == null && latest.isNotEmpty() && com.robomorse.app.update.Updates.isNewer(latest, c.updates.installed)) {
+        Text("Version $latest is available.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
     }
 }

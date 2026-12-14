@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
+import androidx.compose.material3.Switch
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -337,7 +338,14 @@ private fun ConfusionHeatmap(learned: List<Char>, confusions: List<ConfusionEnti
 }
 
 @Composable
-fun CharacterDetailScreen(vm: StatsViewModel, ch: Char, onBack: () -> Unit) {
+fun CharacterDetailScreen(
+    vm: StatsViewModel,
+    ch: Char,
+    onBack: () -> Unit,
+    /** Null if [ch] isn't learned yet (only learned characters can rest). */
+    resting: Boolean? = null,
+    onRest: (Boolean) -> Unit = {},
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     var history by remember { mutableStateOf<List<CharSessionPoint>>(emptyList()) }
     LaunchedEffect(ch) { history = vm.history(ch) }
@@ -371,6 +379,7 @@ fun CharacterDetailScreen(vm: StatsViewModel, ch: Char, onBack: () -> Unit) {
                 }
             }
         }
+        if (resting != null) RestCard(ch, resting, onRest)
         if (st == null) {
             Text("Not practiced yet.", style = MaterialTheme.typography.bodyMedium)
             return@Column
@@ -439,4 +448,32 @@ private fun spoken(ch: Char): String {
             else -> "di"
         }
     }.joinToString(" ")
+}
+
+/**
+ * Set a character aside for a while: when two keep getting mixed up, resting one lets the
+ * other settle and new characters keep coming, and the rested one is easier to place
+ * once you've heard more patterns.
+ */
+@Composable
+private fun RestCard(ch: Char, resting: Boolean, onRest: (Boolean) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (resting) "$ch is resting" else "Rest $ch for a while", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    if (resting) {
+                        "Left out of lessons, ICR sprints and Listen along, and it doesn't hold up new characters. " +
+                            "Turn this off to bring it back."
+                    } else {
+                        "Stuck mixing it up with another character? Leave it out of lessons for now. The other " +
+                            "one can settle, new characters keep coming, and you bring it back when you're ready."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = resting, onCheckedChange = onRest)
+        }
+    }
 }

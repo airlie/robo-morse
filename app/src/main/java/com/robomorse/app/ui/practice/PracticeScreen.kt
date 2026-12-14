@@ -285,6 +285,14 @@ private fun ReadyCard(s: PracticeUiState, onStart: () -> Unit) {
             },
             style = MaterialTheme.typography.bodyLarge,
         )
+        if (s.resting.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Resting: ${s.resting}. Tap it on Home to bring it back.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onStart) { Text("Start") }
     }
@@ -405,6 +413,7 @@ private fun AnswerArea(
                     }
                 }
             }
+            s.swap?.let { (x, y) -> SwapNote(x, y, s.swapShowing) }
             Spacer(Modifier.height(12.dp))
             Text(
                 s.lengthNote ?: if (s.feedback.size == 1) "Next one in a moment" else "Next group in a moment",
@@ -516,6 +525,36 @@ private fun FocusIntroCard(s: PracticeUiState, onSkip: () -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
         TextButton(onClick = onSkip) { Text("Skip, back to lesson") }
+    }
+}
+
+/** Every [x] was typed as [y] and the other way round: the pattern was heard, the names swapped. */
+@Composable
+private fun SwapNote(x: Char, y: Char, showing: Char?) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 16.dp)) {
+        Text(
+            "You heard the pattern right, but swapped $x and $y.",
+            style = MaterialTheme.typography.bodyMedium,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+            listOf(x, y).forEach { ch ->
+                val on = showing == ch
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.alpha(if (on || showing == null) 1f else 0.3f),
+                ) {
+                    Text(
+                        ch.toString(),
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                    )
+                    MorsePattern(ch.toString(), unit = 5.dp, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f))
+                }
+            }
+        }
     }
 }
 

@@ -9,6 +9,9 @@ import com.robomorse.app.data.Settings
 import com.robomorse.app.data.minutesByDay
 import com.robomorse.app.ui.BACKSPACE
 import com.robomorse.core.Answer
+import com.robomorse.core.GroupPacer
+import com.robomorse.core.mirrorSwap
+import kotlin.math.roundToInt
 import com.robomorse.core.AttemptResult
 import com.robomorse.core.MAX_GROUP_LENGTH
 import com.robomorse.core.MorseTiming
@@ -69,6 +72,8 @@ data class PracticeUiState(
     /** Refresher: how many learned characters are back in play, out of [totalLearned]. */
     val activeCount: Int = 0,
     val totalLearned: Int = 0,
+    /** Resting characters left out of this session, for display ("R" or "R U"). */
+    val resting: String = "",
     val hardMode: Boolean = false,
     val haptics: Boolean = true,
     val charWpm: Int = 20,
@@ -92,6 +97,9 @@ data class PracticeUiState(
     /** Score in the current pair drill. */
     val focusItems: Int = 0,
     val focusRight: Int = 0,
+    /** The group was heard right but two letters' names were swapped (RRKK typed KKRR): that pair, and the one sounding now. */
+    val swap: Pair<Char, Char>? = null,
+    val swapShowing: Char? = null,
 ) {
     /** True only while a key press will be used as an answer. */
     val acceptingInput: Boolean get() = phase == Phase.ANSWERING && !paused
@@ -137,6 +145,9 @@ class PracticeViewModel(
     private var warmupPair: Pair<Char, Char>? = null
     /** Effective WPM taken off for the rest of the session once tiredness shows. */
     private var slowdown = 0
+    /** Spaces the characters of a group to match how fast the learner answers. */
+    private var pacer = GroupPacer()
+    private val paced: Boolean get() = settings.pacedGroups && mode != PracticeMode.ICR
     private var loopJob: Job? = null
     private var idleJob: Job? = null
     private var replayJob: Job? = null
@@ -145,12 +156,14 @@ class PracticeViewModel(
     init {
         viewModelScope.launch {
             settings = c.settings.current()
+            if (settings.kochPaceMs > 0) pacer = GroupPacer(settings.kochPaceMs.toDouble())
             val stats = c.repository.loadStats()
             val today = minutesByDay(c.repository.sessions.first())[LocalDate.now()] ?: 0.0
             // Each lesson warms up one step below where the last one got to.
             session = PracticeSession(
                 mode, settings.kochOrder, settings.learnedCount, stats,
                 startGroupLength = (settings.kochGroupLength - 1).coerceAtLeast(1),
+                resting = settings.restingChars.toSet(),
             )
             val goalRemaining = (settings.dailyGoalMinutes * 60_000L - (today * 60_000).toLong()).coerceAtLeast(0)
             goalAnnounced = goalRemaining == 0L
@@ -158,7 +171,9 @@ class PracticeViewModel(
             // most mixed up lately, if that is bad enough to be worth it.
             if (mode == PracticeMode.KOCH) {
                 val active = session.active.toSet()
-                warmupPair = startPair?.takeIf { it.first in active && it.second in active }
+                val learned = session.learned.toSet()
+                // A pair picked in Stats is drilled even if one of the two is resting.
+                warmupPair = startPair?.takeIf { it.first in learned && it.second in learned }
                     ?: PairDrill.worstPair(c.repository.recentAnswers(), active)
             }
             _state.update {
@@ -167,6 +182,7 @@ class PracticeViewModel(
                     learned = session.active.toSet(),
                     activeCount = session.active.size,
                     totalLearned = session.learned.size,
+                    resting = session.restingChars.sorted().joinToString(" "),
                     goalRemainingMs = goalRemaining,
                     hardMode = settings.hardMode,
                     haptics = settings.haptics,
@@ -186,7 +202,10 @@ class PracticeViewModel(
     private val timing: MorseTiming get() {
         val base = settings.effWpm - slowdown
         val eff = (if (mode == PracticeMode.REFRESH) base - 2 else base).coerceAtLeast(5)
-        return MorseTiming(settings.charWpm.toDouble(), eff.coerceAtMost(settings.charWpm).toDouble())
+        return MorseTiming(
+            settings.charWpm.toDouble(), eff.coerceAtMost(settings.charWpm).toDouble(),
+            minCharGapMs = if (paced) pacer.gapMs else 0.0,
+        )
     }
 
     private fun activeNow(): Long = activeMs + (runningSince?.let { System.currentTimeMillis() - it } ?: 0L)
@@ -246,10 +265,10 @@ class PracticeViewModel(
     }
 
     private suspend fun nextPrompt() {
-        prompt = focus?.next()?.toString() ?: session.nextPrompt()
+        prompt = focus?.next() ?: session.nextPrompt()
         // For development only: off unless enabled with `adb shell setprop log.tag.RoboMorse DEBUG`.
         if (android.util.Log.isLoggable(LOG_TAG, android.util.Log.DEBUG)) {
-            android.util.Log.d(LOG_TAG, "prompt=$prompt length=${session.groupLength}")
+            android.util.Log.d(LOG_TAG, "prompt=$prompt length=${session.groupLength} gap=${timing.charGapMs.roundToInt()}")
         }
         keys.clear()
         edited.clear()
@@ -259,7 +278,7 @@ class PracticeViewModel(
         _state.update {
             it.copy(
                 phase = Phase.ANSWERING, promptLength = prompt.length, typed = "", feedback = emptyList(),
-                reviewIndex = null, editIndex = null, rest = null,
+                reviewIndex = null, editIndex = null, rest = null, swap = null, swapShowing = null,
             )
         }
         play(prompt) { ends -> charEnds = ends }
@@ -306,7 +325,13 @@ class PracticeViewModel(
             val allowed = focus?.let { f -> up == f.a || up == f.b } ?: (settings.hardMode || up in session.active)
             if (!allowed) return
             // A key pressed before the sound has started can only be a guess.
-            if (charEnds == null) return
+            val ends = charEnds ?: return
+            // So is one for a character whose sound hasn't begun yet.
+            if (editing == null && keys.size < prompt.length) {
+                val i = keys.size
+                val startsAt = ends[i] - timing.characterMs(prompt[i]).toLong()
+                if (uptimeMs < startsAt) return
+            }
             if (editing != null) {
                 keys[editing] = up to uptimeMs
                 edited += editing
@@ -359,10 +384,16 @@ class PracticeViewModel(
         }
         val drill = focus
         val results = session.submit(prompt, answers, progress = drill == null)
-        drill?.record(results.all { it.correct })
+        val toGroups = drill?.record(results.all { it.correct }) == true
+        if (paced) {
+            results.forEach { r ->
+                if (r.correct) r.rtMs?.let(pacer::recordTime) else if (prompt.length > 1) pacer.recordMiss()
+            }
+        }
+        val swap = mirrorSwap(prompt, answers.map { it.char?.uppercaseChar() })
         val now = System.currentTimeMillis()
         results.forEach { r -> logged += LoggedAttempt(r.expected, r.answered, r.correct, r.rtMs, now, inputMethod) }
-        val note = when (session.lengthChange) {
+        val note = if (toGroups) "Nice. Now short groups of just ${drill!!.a} and ${drill.b}." else when (session.lengthChange) {
             1 -> if (session.groupLength >= MAX_GROUP_LENGTH) "Nice. Full-length groups now." else "Nice. Groups of ${session.groupLength} now."
             -1 -> "Groups of ${session.groupLength} for a bit, to steady things."
             else -> null
@@ -380,9 +411,10 @@ class PracticeViewModel(
                 lengthNote = note,
                 focusItems = drill?.items ?: 0,
                 focusRight = drill?.correct ?: 0,
+                swap = swap,
             )
         }
-        if (note != null) viewModelScope.launch { c.settings.update { it.copy(kochGroupLength = session.groupLength) } }
+        if (note != null && !toGroups) viewModelScope.launch { c.settings.update { it.copy(kochGroupLength = session.groupLength) } }
         loopJob = viewModelScope.launch { reviewThenContinue(results) }
     }
 
@@ -406,7 +438,17 @@ class PracticeViewModel(
         if (settings.answerSounds) c.player.cue(results.all { it.correct }, settings.volume)
         val replay = results.indices.filter { !results[it].correct && shouldReplay(results[it].expected) }
         if (results.any { !it.correct }) delay(900) // time to read what was missed
-        if (replay.isNotEmpty()) {
+        val swap = _state.value.swap
+        if (swap != null) {
+            // Two names swapped: hear the two side by side instead of each miss.
+            delay(600)
+            for (ch in listOf(swap.first, swap.second)) {
+                _state.update { it.copy(swapShowing = ch) }
+                play(ch.toString())
+                delay(600)
+            }
+            _state.update { it.copy(swapShowing = null) }
+        } else if (replay.isNotEmpty()) {
             for (i in replay) {
                 _state.update { it.copy(reviewIndex = i) }
                 play(results[i].expected.toString())
@@ -621,6 +663,7 @@ class PracticeViewModel(
             val result = withContext(NonCancellable) {
                 val summary = session.finish()
                 if (mode == PracticeMode.KOCH) c.settings.update { it.copy(kochGroupLength = session.groupLength) }
+                if (paced) c.settings.update { it.copy(kochPaceMs = pacer.gapMs.roundToInt().coerceAtLeast(1)) }
                 // Stored as start + active time, so pauses don't count as practice.
                 val save = c.repository.saveSession(mode, startedAt, startedAt + active, session.learned.size, summary, logged)
                 PracticeResult(summary, save, mode, active, session.learned.size, fatigueAnnounced)
