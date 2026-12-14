@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.send
 
+import com.robomorse.app.ui.LouderToggle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -85,6 +86,7 @@ fun SendScreen(vm: SendViewModel, sidetone: Sidetone, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            LouderToggle()
             TextButton(onClick = onBack) { Text("Done") }
         }
 

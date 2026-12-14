@@ -51,7 +51,7 @@ class ListenDrill(
         const val MIN_WEIGHT = 0.15
 
         /** How long to leave for naming [size] characters in your head. */
-        fun thinkMs(size: Int): Long = 1400L + 600L * (size - 1)
+        fun thinkMs(size: Int): Long = (1400L + 600L * (size - 1)).coerceAtMost(3500L)
 
         /** How to say a character so text-to-speech gets it right. */
         fun spokenName(c: Char): String = when (c) {
@@ -73,5 +73,34 @@ class ListenDrill(
             '&' -> "ampersand"
             else -> c.toString()
         }
+    }
+}
+
+/**
+ * Listen along's mix: each item is a kind chosen from [kinds], then a [ListenDrill]
+ * pick for characters ([size] at a time) or a random word, abbreviation, Q code or
+ * prosign, never the same item twice running.
+ */
+class ListenMix(
+    private val drill: ListenDrill,
+    private val random: Random = Random.Default,
+) {
+    private var last: String? = null
+
+    fun next(kinds: Set<ListenKind>, size: Int): ListenItem {
+        val k = kinds.ifEmpty { setOf(ListenKind.CHARACTERS) }.toList()
+        repeat(5) {
+            val item = when (val kind = k[random.nextInt(k.size)]) {
+                ListenKind.CHARACTERS -> drill.next(size).let { s ->
+                    ListenItem(s, s, s.map(ListenDrill::spokenName).joinToString(", "))
+                }
+                else -> ListenContent.random(kind, random)
+            }
+            if (item.sound != last || it == 4) {
+                last = item.sound
+                return item
+            }
+        }
+        error("unreachable")
     }
 }

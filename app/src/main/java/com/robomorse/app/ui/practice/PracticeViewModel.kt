@@ -58,6 +58,8 @@ data class PracticeUiState(
     val reviewIndex: Int? = null,
     val introChar: Char? = null,
     val unlockChar: Char? = null,
+    /** Lessons: the character the "add the next character" button would add. */
+    val nextChar: Char? = null,
     val paused: Boolean = false,
     val pauseReason: String? = null,
     /** A planned short break every few groups (shown like a pause). */
@@ -193,6 +195,7 @@ class PracticeViewModel(
                     warmupPair = warmupPair,
                     warmupChosen = startPair != null,
                     groupLength = session.groupLength,
+                    nextChar = if (mode == PracticeMode.KOCH) session.nextCharacter() else null,
                 )
             }
         }
@@ -223,7 +226,8 @@ class PracticeViewModel(
         when {
             // A refresher reintroduces each character as it comes back, starting with the first.
             mode == PracticeMode.REFRESH -> pendingIntro.addAll(session.active)
-            session.learned.all { session.statsFor(it).attempts == 0 } -> pendingIntro.addAll(session.learned)
+            session.learned.all { session.statsFor(it).attempts == 0 } ->
+                pendingIntro.addAll(session.learned.filter { it !in pendingIntro })
         }
         loopJob = viewModelScope.launch {
             while (pendingIntro.isNotEmpty()) {
@@ -628,13 +632,36 @@ class PracticeViewModel(
             c.settings.update { it.copy(kochGroupLength = session.groupLength) }
             _state.update {
                 it.copy(
-                    unlockChar = null, learned = session.learned.toSet(), groupLength = session.groupLength,
+                    unlockChar = null, learned = session.active.toSet(), groupLength = session.groupLength,
+                    nextChar = session.nextCharacter(),
                     lengthNote = "One at a time while you get to know $ch, then groups build up again.",
                 )
             }
             pendingIntro.add(ch)
             runIntrosThenPrompt()
         }
+    }
+
+    /**
+     * Adds the next character now, because the learner asked to, rather than waiting for
+     * it to be offered. Only before a lesson starts or while it is paused.
+     */
+    fun addNextCharacter() {
+        val s = _state.value
+        if (mode != PracticeMode.KOCH || !(s.phase == Phase.READY || s.paused)) return
+        val ch = session.unlockNext() ?: return
+        pendingIntro.add(ch)
+        _state.update {
+            it.copy(
+                learned = session.active.toSet(), activeCount = session.active.size, totalLearned = session.learned.size,
+                groupLength = session.groupLength, nextChar = session.nextCharacter(),
+                lengthNote = "One at a time while you get to know $ch, then groups build up again.",
+            )
+        }
+        viewModelScope.launch {
+            c.settings.update { it.copy(learnedCount = maxOf(it.learnedCount, session.learned.size), kochGroupLength = session.groupLength) }
+        }
+        if (s.phase == Phase.READY) start() else resume()
     }
 
     fun declineUnlock() {

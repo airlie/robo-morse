@@ -7,6 +7,9 @@ import com.robomorse.app.AppContainer
 import com.robomorse.app.data.Settings
 import com.robomorse.core.Curriculum
 import com.robomorse.core.ListenDrill
+import com.robomorse.core.ListenItem
+import com.robomorse.core.ListenKind
+import com.robomorse.core.ListenMix
 import com.robomorse.core.MorseTiming
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +27,8 @@ data class ListenState(
     val text: String? = null,
     /** True once the name has been said (or straight away when the name comes first). */
     val revealed: Boolean = false,
+    /** What an abbreviation, Q code or prosign means. */
+    val meaning: String? = null,
     val items: Int = 0,
     val startedAt: Long = 0,
     val problem: String? = null,
@@ -65,42 +70,52 @@ class ListenAlong(private val app: Context, private val c: AppContainer) {
         val learned = Curriculum.learned(settings.kochOrder, settings.learnedCount.coerceAtLeast(2))
         // Resting characters stay out, as in lessons, unless that leaves fewer than two.
         val chars = learned.filter { it !in settings.restingChars }.takeIf { it.size >= 2 } ?: learned
-        val drill = ListenDrill(chars, c.repository.loadStats())
+        val mix = ListenMix(ListenDrill(chars, c.repository.loadStats()))
         while (true) {
-            // Settings can change while it runs (order, one or two letters, tone).
+            // Settings can change while it runs (order, what to play, tone).
             settings = c.settings.current()
-            val text = drill.next(settings.listenSize.coerceIn(1, 2))
-            if (!item(text, settings)) {
+            val next = mix.next(settings.listenKindSet, settings.listenSize.coerceIn(1, 3))
+            if (!item(next, settings)) {
                 _state.update { it.copy(problem = "This phone has no text-to-speech voice, so names can't be said.") }
                 return
             }
-            _state.update { it.copy(items = it.items + 1, text = null, revealed = false) }
+            _state.update { it.copy(items = it.items + 1, text = null, meaning = null, revealed = false) }
             delay(GAP_MS)
         }
     }
 
     /** Plays one item. False if the name couldn't be spoken. */
-    private suspend fun item(text: String, s: Settings): Boolean {
+    private suspend fun item(item: ListenItem, s: Settings): Boolean {
         val timing = MorseTiming(s.charWpm.toDouble(), s.effWpm.toDouble())
-        suspend fun sound() = c.player.play(text, timing, s.pitchHz, s.volume)
+        suspend fun sound() = c.player.play(item.sound, timing, s.pitchHz, s.volume)
         suspend fun name(): Boolean {
             _state.update { it.copy(revealed = true) }
-            text.forEach { ch -> if (!c.speaker.say(ListenDrill.spokenName(ch))) return false }
-            return true
+            return c.speaker.say(item.spoken)
         }
-        _state.update { it.copy(text = text, revealed = false) }
-        if (s.listenSoundFirst) {
-            sound()
-            delay(ListenDrill.thinkMs(text.length))
-            if (!name()) return false
-            delay(400)
-            sound()
-        } else {
-            if (!name()) return false
-            delay(400)
-            sound()
-            delay(900)
-            sound()
+        _state.update { it.copy(text = item.shown, meaning = item.meaning, revealed = false) }
+        val think = ListenDrill.thinkMs(item.shown.length)
+        when (s.listenOrder) {
+            1 -> {
+                if (!name()) return false
+                delay(400)
+                sound()
+                delay(900)
+                sound()
+            }
+            2 -> {
+                // Sound only: the answer appears on screen after the pause, nothing is said.
+                sound()
+                delay(think)
+                _state.update { it.copy(revealed = true) }
+                delay(1200)
+            }
+            else -> {
+                sound()
+                delay(think)
+                if (!name()) return false
+                delay(400)
+                sound()
+            }
         }
         return true
     }
@@ -109,3 +124,8 @@ class ListenAlong(private val app: Context, private val c: AppContainer) {
         const val GAP_MS = 1500L
     }
 }
+
+/** The kinds of thing Listen along plays, from [Settings.listenKinds]. */
+val Settings.listenKindSet: Set<ListenKind>
+    get() = listenKinds.split(',').mapNotNull { n -> ListenKind.entries.firstOrNull { it.name == n } }.toSet()
+        .ifEmpty { setOf(ListenKind.CHARACTERS) }

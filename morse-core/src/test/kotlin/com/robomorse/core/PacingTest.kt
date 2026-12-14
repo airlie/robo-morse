@@ -70,3 +70,26 @@ class ListenDrillTest {
         assertEquals("K", ListenDrill(listOf('K')).next())
     }
 }
+
+class ListenMixTest {
+    @Test
+    fun mixesTheChosenKinds() {
+        val mix = ListenMix(ListenDrill("KMR".toList()), kotlin.random.Random(3))
+        val items = (1..300).map { mix.next(setOf(ListenKind.CHARACTERS, ListenKind.Q_CODES, ListenKind.PROSIGNS), 2) }
+        assertTrue(items.any { it.sound.length == 2 && it.sound.all { c -> c in "KMR" } })
+        assertTrue(items.any { it.sound.startsWith("Q") && it.spoken.contains(".") })
+        assertTrue(items.any { it.sound == "<AR>" && it.spoken.startsWith("A R.") })
+        items.zipWithNext().forEach { (a, b) -> assertTrue(a.sound != b.sound) }
+        assertTrue(ListenContent.words.none { it in CopyContent.meanings })
+        assertTrue("TNX" in ListenContent.abbreviations && "QSL" in ListenContent.qCodes)
+    }
+
+    @Test
+    fun prosignsRunTogether() {
+        val t = MorseTiming(20.0, 20.0)
+        val ar = MorseRenderer.render("<AR>", t, leadInMs = 0.0)
+        val separate = MorseRenderer.render("AR", t, leadInMs = 0.0)
+        assertEquals(1, ar.chars.size)
+        assertEquals(separate.totalMs - t.charGapMs + t.elementGapMs, ar.totalMs, 0.001)
+    }
+}

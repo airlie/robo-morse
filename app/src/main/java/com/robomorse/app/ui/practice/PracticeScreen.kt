@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.practice
 
+import com.robomorse.app.ui.LouderToggle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
@@ -30,6 +31,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,9 +105,9 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
 
         Box(Modifier.fillMaxWidth().weight(1f).padding(16.dp), contentAlignment = Alignment.Center) {
             when {
-                s.paused -> PausedCard(s, onResume = vm::resume, onEnd = { vm.finish(onFinished) })
+                s.paused -> PausedCard(s, onResume = vm::resume, onEnd = { vm.finish(onFinished) }, onAddNext = vm::addNextCharacter)
                 s.phase == Phase.LOADING || s.phase == Phase.SAVING || s.phase == Phase.FINISHED -> CircularProgressIndicator()
-                s.phase == Phase.READY -> ReadyCard(s, onStart = vm::start)
+                s.phase == Phase.READY -> ReadyCard(s, onStart = vm::start, onAddNext = vm::addNextCharacter)
                 s.phase == Phase.INTRO -> IntroCard(s.introChar, returning = s.mode == PracticeMode.REFRESH)
                 s.phase == Phase.REFRESH_DONE -> RefreshDoneCard(
                     s,
@@ -173,6 +176,7 @@ private fun TopBar(s: PracticeUiState, onPause: () -> Unit, onEnd: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            LouderToggle()
             OutlinedButton(onClick = onPause, enabled = s.canPause) { Text("Pause") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = onEnd) { Text("End") }
@@ -212,7 +216,7 @@ private fun Banner(text: String, action: BannerAction, onDismiss: () -> Unit, on
 }
 
 @Composable
-private fun PausedCard(s: PracticeUiState, onResume: () -> Unit, onEnd: () -> Unit) {
+private fun PausedCard(s: PracticeUiState, onResume: () -> Unit, onEnd: () -> Unit, onAddNext: () -> Unit) {
     if (s.breather) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Take a breath", style = MaterialTheme.typography.headlineMedium)
@@ -233,6 +237,7 @@ private fun PausedCard(s: PracticeUiState, onResume: () -> Unit, onEnd: () -> Un
                 Button(onClick = onResume) { Text("Continue") }
                 OutlinedButton(onClick = onEnd) { Text("End session") }
             }
+            AddNextButton(s, onAddNext)
         }
         return
     }
@@ -255,11 +260,12 @@ private fun PausedCard(s: PracticeUiState, onResume: () -> Unit, onEnd: () -> Un
             Button(onClick = onResume) { Text("Resume") }
             OutlinedButton(onClick = onEnd) { Text("End session") }
         }
+        AddNextButton(s, onAddNext)
     }
 }
 
 @Composable
-private fun ReadyCard(s: PracticeUiState, onStart: () -> Unit) {
+private fun ReadyCard(s: PracticeUiState, onStart: () -> Unit, onAddNext: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             when (s.mode) {
@@ -295,6 +301,7 @@ private fun ReadyCard(s: PracticeUiState, onStart: () -> Unit) {
         }
         Spacer(Modifier.height(24.dp))
         Button(onClick = onStart) { Text("Start") }
+        AddNextButton(s, onAddNext)
     }
 }
 
@@ -566,4 +573,39 @@ private fun FocusDoneCard(message: String?) {
         textAlign = TextAlign.Center,
         modifier = Modifier.padding(horizontal = 8.dp),
     )
+}
+
+/**
+ * A quiet way to add the next character without waiting to be offered it, for when
+ * you'd rather move on. It asks first, so a stray tap does nothing.
+ */
+@Composable
+private fun AddNextButton(s: PracticeUiState, onAdd: () -> Unit) {
+    val ch = s.nextChar ?: return
+    if (s.mode != PracticeMode.KOCH) return
+    var asking by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(16.dp))
+    TextButton(onClick = { asking = true }) {
+        Text("Add the next character ($ch)", style = MaterialTheme.typography.bodySmall)
+    }
+    if (asking) {
+        AlertDialog(
+            onDismissRequest = { asking = false },
+            title = { Text("Add $ch now?") },
+            text = {
+                Text(
+                    "Usually a new character joins once you're quick and accurate on the ones you have. " +
+                        "You can add $ch early if you'd like to move on. You'll hear it three times with its " +
+                        "letter shown, then it joins your groups.",
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    asking = false
+                    onAdd()
+                }) { Text("Add $ch") }
+            },
+            dismissButton = { TextButton(onClick = { asking = false }) { Text("Not yet") } },
+        )
+    }
 }

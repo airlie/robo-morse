@@ -69,9 +69,11 @@ data class Settings(
     val pacedGroups: Boolean = true,
     /** The gap between characters that pacing reached last time, in ms (0: not measured yet). */
     val kochPaceMs: Int = 0,
-    /** Listen along: play the sound before saying its name (false: name first). */
-    val listenSoundFirst: Boolean = true,
-    /** Listen along: characters per item (1 or 2). */
+    /** Listen along: 0 sound then name, 1 name then sound, 2 sound only (name shown, not said). */
+    val listenOrder: Int = 0,
+    /** Listen along: what to play, ListenKind names joined with commas. */
+    val listenKinds: String = "CHARACTERS",
+    /** Listen along: characters per item (1 to 3). */
     val listenSize: Int = 1,
     /** Learned characters set aside for now, left out of lessons (see PracticeSession). */
     val restingChars: String = "",
@@ -126,7 +128,8 @@ class SettingsRepository(private val context: Context) {
         val louderTone = booleanPreferencesKey("louderTone")
         val pacedGroups = booleanPreferencesKey("pacedGroups")
         val kochPaceMs = intPreferencesKey("kochPaceMs")
-        val listenSoundFirst = booleanPreferencesKey("listenSoundFirst")
+        val listenOrder = intPreferencesKey("listenOrder")
+        val listenKinds = stringPreferencesKey("listenKinds")
         val listenSize = intPreferencesKey("listenSize")
         val restingChars = stringPreferencesKey("restingChars")
         val updateCheck = booleanPreferencesKey("updateCheck")
@@ -223,7 +226,8 @@ class SettingsRepository(private val context: Context) {
             louderTone = this[K.louderTone] ?: d.louderTone,
             pacedGroups = this[K.pacedGroups] ?: d.pacedGroups,
             kochPaceMs = this[K.kochPaceMs] ?: d.kochPaceMs,
-            listenSoundFirst = this[K.listenSoundFirst] ?: d.listenSoundFirst,
+            listenOrder = this[K.listenOrder] ?: d.listenOrder,
+            listenKinds = this[K.listenKinds] ?: d.listenKinds,
             listenSize = this[K.listenSize] ?: d.listenSize,
             restingChars = this[K.restingChars] ?: d.restingChars,
             updateCheck = this[K.updateCheck] ?: d.updateCheck,
@@ -274,7 +278,8 @@ class SettingsRepository(private val context: Context) {
             p[K.louderTone] = s.louderTone
             p[K.pacedGroups] = s.pacedGroups
             p[K.kochPaceMs] = s.kochPaceMs
-            p[K.listenSoundFirst] = s.listenSoundFirst
+            p[K.listenOrder] = s.listenOrder
+            p[K.listenKinds] = s.listenKinds
             p[K.listenSize] = s.listenSize
             p[K.restingChars] = s.restingChars
             p[K.updateCheck] = s.updateCheck

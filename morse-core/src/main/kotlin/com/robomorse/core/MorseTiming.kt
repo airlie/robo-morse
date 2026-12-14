@@ -75,13 +75,11 @@ object MorseRenderer {
             t += ms
         }
         add(false, leadInMs)
-        val words = text.uppercase().split(' ').filter { w -> w.any(MorseCode::isSupported) }
+        val words = text.uppercase().split(' ').map(::units).filter { it.isNotEmpty() }
         words.forEachIndexed { wi, word ->
             if (wi > 0) add(false, timing.wordGapMs)
-            val wordChars = word.filter(MorseCode::isSupported)
-            wordChars.forEachIndexed { ci, c ->
+            word.forEachIndexed { ci, (c, pattern) ->
                 if (ci > 0) add(false, timing.charGapMs)
-                val pattern = MorseCode.patternOf(c)!!
                 pattern.forEachIndexed { ei, el ->
                     if (ei > 0) add(false, timing.elementGapMs)
                     add(true, if (el == '.') timing.ditMs else timing.dahMs)
@@ -91,5 +89,26 @@ object MorseRenderer {
             }
         }
         return RenderedText(segments, chars, ends, t)
+    }
+
+    /**
+     * The sounds in one word, a character each, except that a prosign written in angle
+     * brackets, like <AR>, runs its letters together with no gap (recorded as '<').
+     */
+    private fun units(word: String): List<Pair<Char, String>> {
+        val out = mutableListOf<Pair<Char, String>>()
+        var i = 0
+        while (i < word.length) {
+            val close = if (word[i] == '<') word.indexOf('>', i) else -1
+            if (close > i) {
+                val joined = word.substring(i + 1, close).mapNotNull(MorseCode::patternOf).joinToString("")
+                if (joined.isNotEmpty()) out += '<' to joined
+                i = close + 1
+            } else {
+                MorseCode.patternOf(word[i])?.let { out += word[i] to it }
+                i++
+            }
+        }
+        return out
     }
 }

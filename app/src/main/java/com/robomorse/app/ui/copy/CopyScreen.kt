@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.copy
 
+import com.robomorse.app.ui.LouderToggle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
@@ -125,6 +126,7 @@ internal fun DrillTopBar(title: String, subtitle: String, canPause: Boolean, onP
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            LouderToggle()
             OutlinedButton(onClick = onPause, enabled = canPause) { Text("Pause") }
             Spacer(Modifier.width(8.dp))
             OutlinedButton(onClick = onEnd) { Text("End") }

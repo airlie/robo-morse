@@ -1,8 +1,11 @@
 package com.robomorse.app.ui.listen
 
+import com.robomorse.app.ui.LouderToggle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -29,6 +32,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.robomorse.app.AppContainer
 import com.robomorse.app.data.Settings
+import com.robomorse.app.listen.listenKindSet
+import com.robomorse.core.ListenKind
 import com.robomorse.app.ui.MorsePattern
 import kotlinx.coroutines.launch
 
@@ -36,6 +41,7 @@ import kotlinx.coroutines.launch
  * Listen along: hands-free, a character plays and its name is said. It keeps going with
  * the phone locked; leaving the screen with Back stops it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
     val s by c.listen.state.collectAsStateWithLifecycle()
@@ -58,37 +64,52 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            LouderToggle()
             OutlinedButton(onClick = ::leave) { Text("Done") }
         }
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
-                selected = settings.listenSoundFirst,
-                onClick = { update { it.copy(listenSoundFirst = true) } },
-                label = { Text("Sound, then name") },
-            )
-            FilterChip(
-                selected = !settings.listenSoundFirst,
-                onClick = { update { it.copy(listenSoundFirst = false) } },
-                label = { Text("Name, then sound") },
-            )
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1 to "One at a time", 2 to "Two at a time").forEach { (n, label) ->
+        Spacer(Modifier.height(8.dp))
+        val kinds = settings.listenKindSet
+        Label("Play")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListenKind.entries.forEach { k ->
                 FilterChip(
-                    selected = settings.listenSize == n,
-                    onClick = { update { it.copy(listenSize = n) } },
+                    selected = k in kinds,
+                    onClick = {
+                        val now = if (k in kinds) kinds - k else kinds + k
+                        if (now.isNotEmpty()) update { it.copy(listenKinds = now.joinToString(",") { x -> x.name }) }
+                    },
+                    label = { Text(k.label) },
+                )
+            }
+        }
+        if (ListenKind.CHARACTERS in kinds) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1 to "One at a time", 2 to "Two", 3 to "Three").forEach { (n, label) ->
+                    FilterChip(
+                        selected = settings.listenSize == n,
+                        onClick = { update { it.copy(listenSize = n) } },
+                        label = { Text(label) },
+                    )
+                }
+            }
+        }
+        Label("Order")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0 to "Sound, then name", 1 to "Name, then sound", 2 to "Sound only").forEach { (n, label) ->
+                FilterChip(
+                    selected = settings.listenOrder == n,
+                    onClick = { update { it.copy(listenOrder = n) } },
                     label = { Text(label) },
                 )
             }
         }
         Text(
-            if (settings.listenSoundFirst) {
-                "After each sound there's a pause: name it in your head before you hear the answer. " +
+            when (settings.listenOrder) {
+                1 -> "You hear the name first, then the sound twice. Good for getting to know something new; " +
+                    "switch to sound first once it's familiar."
+                2 -> "Nothing is said: name it in your head, then the answer shows on screen."
+                else -> "After each sound there's a pause: name it in your head before you hear the answer. " +
                     "That little test is what makes it stick."
-            } else {
-                "You hear the name first, then the sound twice. Good for getting to know a new character; " +
-                    "switch to sound first once they're familiar."
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -100,7 +121,8 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
                 when {
                     s.problem != null -> Text(s.problem!!, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                     !s.running -> Text(
-                        "Your learned characters play one after another, the weaker ones more often. " +
+                        "Characters come from the ones you've learned, the weaker ones more often; words and codes " +
+                            "use the whole alphabet. " +
                             "Lock the phone or switch apps and it keeps going; stop it from the notification.",
                         style = MaterialTheme.typography.bodyLarge,
                         textAlign = TextAlign.Center,
@@ -108,9 +130,19 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
                     text == null -> Text("♪", fontSize = 64.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     !s.revealed -> Text("?", fontSize = 96.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else -> {
-                        Text(text, fontSize = 96.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace)
-                        Spacer(Modifier.height(12.dp))
-                        MorsePattern(text, 12.dp, MaterialTheme.colorScheme.primary)
+                        Text(
+                            text,
+                            fontSize = if (text.length <= 3) 96.sp else 56.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                        s.meaning?.let {
+                            Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                        }
+                        if (!text.startsWith("<")) {
+                            Spacer(Modifier.height(12.dp))
+                            MorsePattern(text, if (text.length <= 3) 12.dp else 5.dp, MaterialTheme.colorScheme.primary)
+                        }
                     }
                 }
             }
@@ -122,4 +154,14 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
             Button(onClick = { c.listen.start() }, modifier = Modifier.fillMaxWidth()) { Text("Start") }
         }
     }
+}
+
+@Composable
+private fun Label(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 8.dp),
+    )
 }
