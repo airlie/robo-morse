@@ -25,6 +25,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -72,7 +78,24 @@ fun JammerScreen(vm: JammerViewModel, onBack: () -> Unit) {
     BackHandler { leave() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { e ->
+                // A hardware keyboard works too: type the character you heard.
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val ch = e.nativeKeyEvent.unicodeChar.toChar().uppercaseChar()
+                if (ch.code == 0) return@onPreviewKeyEvent false
+                if (ch in s.chars) vm.key(ch)
+                true
+            },
+    ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Beat the Jammer", style = MaterialTheme.typography.titleMedium)

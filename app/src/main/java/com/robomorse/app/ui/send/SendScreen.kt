@@ -59,6 +59,11 @@ import com.robomorse.core.FistReport
 import com.robomorse.core.EchoLevel
 import com.robomorse.core.IambicMode
 import com.robomorse.core.KeyInterval
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -75,8 +80,18 @@ fun SendScreen(vm: SendViewModel, sidetone: Sidetone, onBack: () -> Unit) {
         kotlinx.coroutines.delay(300)
         vm.onSidetoneReady()
     }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 16.dp)) {
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(horizontal = 16.dp)
+            .focusRequester(focus)
+            .focusable()
+            .onPreviewKeyEvent { e -> hardwareKey(e.nativeKeyEvent, s.keyType, vm) },
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(if (s.mode == SendMode.FREE) "Free sending" else "Echo", style = MaterialTheme.typography.titleMedium)
@@ -147,6 +162,35 @@ fun SendScreen(vm: SendViewModel, sidetone: Sidetone, onBack: () -> Unit) {
             )
         }
     }
+}
+
+/**
+ * A hardware keyboard as a key. Straight key: space (or either Ctrl, which keyer adapters
+ * such as the Vail adapter send). Paddle: [ or Left Ctrl is the dit, ] or Right Ctrl the dah.
+ * Returns true for the keys it uses, so they never press a focused button instead.
+ */
+private fun hardwareKey(e: AndroidKeyEvent, keyType: KeyType, vm: SendViewModel): Boolean {
+    val down = when (e.action) {
+        AndroidKeyEvent.ACTION_DOWN -> true
+        AndroidKeyEvent.ACTION_UP -> false
+        else -> return false
+    }
+    val code = e.keyCode
+    val ctrl = code == AndroidKeyEvent.KEYCODE_CTRL_LEFT || code == AndroidKeyEvent.KEYCODE_CTRL_RIGHT
+    if (keyType == KeyType.STRAIGHT) {
+        if (code != AndroidKeyEvent.KEYCODE_SPACE && !ctrl) return false
+        // A held key repeats its key-down; only the first one counts.
+        if (down && e.repeatCount == 0) vm.straightDown(e.eventTime) else if (!down) vm.straightUp(e.eventTime)
+        return true
+    }
+    val dit = when (code) {
+        AndroidKeyEvent.KEYCODE_LEFT_BRACKET, AndroidKeyEvent.KEYCODE_CTRL_LEFT -> true
+        AndroidKeyEvent.KEYCODE_RIGHT_BRACKET, AndroidKeyEvent.KEYCODE_CTRL_RIGHT -> false
+        AndroidKeyEvent.KEYCODE_SPACE -> return true // not a paddle key, but never a button press either
+        else -> return false
+    }
+    if (!down || e.repeatCount == 0) vm.paddle(dit, down)
+    return true
 }
 
 /** A touch pad that reports touch-down and lift-off with the events' own timestamps. */
