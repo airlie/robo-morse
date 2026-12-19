@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.game
 
+import com.robomorse.app.ui.enterRuns
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
@@ -79,7 +80,7 @@ fun JammerScreen(vm: JammerViewModel, onBack: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause() }
 
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(s.phase) { runCatching { focus.requestFocus() } }
 
     Column(
         Modifier
@@ -87,11 +88,13 @@ fun JammerScreen(vm: JammerViewModel, onBack: () -> Unit) {
             .safeDrawingPadding()
             .focusRequester(focus)
             .focusable()
+            .enterRuns { when (s.phase) { JammerPhase.READY, JammerPhase.OVER -> vm::start; JammerPhase.PAUSED -> vm::resume; else -> null } }
             .onPreviewKeyEvent { e ->
                 // A hardware keyboard works too: type the character you heard.
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 val ch = e.nativeKeyEvent.unicodeChar.toChar().uppercaseChar()
-                if (ch.code == 0) return@onPreviewKeyEvent false
+                // Outside a round, and for Tab, Enter and space, keys go to the focused button.
+                if (s.phase != JammerPhase.PLAYING || ch.code == 0 || ch.isWhitespace() || ch.isISOControl()) return@onPreviewKeyEvent false
                 if (ch in s.chars) vm.key(ch)
                 true
             },

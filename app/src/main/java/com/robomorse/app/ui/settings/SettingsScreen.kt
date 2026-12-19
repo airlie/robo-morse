@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.settings
 
+import com.robomorse.app.ui.focusOutline
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -320,6 +321,7 @@ fun SliderRow(
             state = state,
             onValueChange = { state.value = it },
             onValueChangeFinished = { onChange(state.value) },
+            modifier = Modifier.focusOutline(),
         )
     }
 }

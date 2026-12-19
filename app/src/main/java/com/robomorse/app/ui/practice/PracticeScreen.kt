@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.practice
 
+import com.robomorse.app.ui.enterRuns
 import com.robomorse.app.ui.LouderToggle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -64,7 +65,9 @@ import com.robomorse.core.PracticeMode
 fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFinished: (Boolean) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Back to the screen whenever the step changes, so typing reaches the lesson even after
+    // the focused button disappears.
+    LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
     BackHandler { vm.finish(onFinished) }
     // Interrupted (phone call, switched app, screen off): pause rather than run on.
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause("Paused while the app was in the background.") }
@@ -75,18 +78,25 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
             .safeDrawingPadding()
             .focusRequester(focus)
             .focusable()
+            .enterRuns { when { s.phase == Phase.SAVING || s.phase == Phase.FINISHED -> null; s.paused -> vm::resume; s.phase == Phase.READY -> vm::start; else -> null } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Outside an answer, keys go to the focused button (Tab to move, Enter to press).
+                val answering = s.acceptingInput
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE, native.eventTime, hardware = true)
                     // Enter or space with nothing typed is ignored, so a stray press never scores a blank group.
-                    AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_SPACE -> if (s.typed.isNotEmpty()) vm.submitNow()
-                    AndroidKeyEvent.KEYCODE_ESCAPE ->
-                        if (s.paused) vm.resume() else vm.pause()
+                    AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_SPACE -> if (answering && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    // Escape pauses and resumes during a lesson; otherwise it goes back.
+                    AndroidKeyEvent.KEYCODE_ESCAPE -> when {
+                        s.phase == Phase.LOADING || s.phase == Phase.READY || s.phase == Phase.SAVING || s.phase == Phase.FINISHED -> return@onPreviewKeyEvent false
+                        s.paused -> vm.resume()
+                        else -> vm.pause()
+                    }
                     else -> {
                         val ch = native.unicodeChar.toChar()
-                        if (ch.code == 0) return@onPreviewKeyEvent false
+                        if (!answering || ch.code == 0 || ch.isISOControl()) return@onPreviewKeyEvent false
                         vm.onKey(ch, native.eventTime, hardware = true)
                     }
                 }

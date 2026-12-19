@@ -1,6 +1,16 @@
 package com.robomorse.app.ui.headcopy
 
 import androidx.activity.compose.BackHandler
+import android.view.KeyEvent as AndroidKeyEvent
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import com.robomorse.app.ui.enterRuns
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +58,35 @@ fun HeadCopyScreen(vm: HeadCopyViewModel, onBack: () -> Unit) {
     BackHandler { vm.finish(onBack) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause("Paused while the app was in the background.") }
 
-    Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val focus = remember { FocusRequester() }
+    // Back to the screen whenever the step changes, so keys work after the focused button goes.
+    LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .focusRequester(focus)
+            .focusable()
+            .enterRuns { when { s.phase == HeadPhase.DONE -> onBack; s.paused -> vm::resume; s.phase == HeadPhase.READY -> vm::start; else -> null } }
+            .onPreviewKeyEvent { e ->
+                // With a hardware keyboard, 1 to 4 pick a choice and Escape pauses or resumes.
+                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                val code = e.nativeKeyEvent.keyCode
+                val pick = when (code) {
+                    in AndroidKeyEvent.KEYCODE_1..AndroidKeyEvent.KEYCODE_9 -> code - AndroidKeyEvent.KEYCODE_1
+                    in AndroidKeyEvent.KEYCODE_NUMPAD_1..AndroidKeyEvent.KEYCODE_NUMPAD_9 -> code - AndroidKeyEvent.KEYCODE_NUMPAD_1
+                    else -> null
+                }
+                when {
+                    pick != null -> s.item?.choices?.getOrNull(pick)?.let(vm::choose) ?: return@onPreviewKeyEvent false
+                    code == AndroidKeyEvent.KEYCODE_ESCAPE && (s.phase == HeadPhase.LISTEN || s.phase == HeadPhase.CHOOSE || s.phase == HeadPhase.RESULT) ->
+                        if (s.paused) vm.resume() else vm.pause()
+                    else -> return@onPreviewKeyEvent false
+                }
+                true
+            },
+    ) {
         DrillTopBar(
             title = "Head copy",
             subtitle = "${s.charWpm}/${s.effWpm} WPM · ${formatMs(s.elapsedMs)}" +
@@ -138,7 +176,7 @@ private fun PlayArea(s: HeadCopyUiState, onChoose: (String) -> Unit, onReplay: (
         )
         Spacer(Modifier.height(20.dp))
         if (s.phase != HeadPhase.LISTEN || answered) {
-            item.choices.forEach { choice ->
+            item.choices.forEachIndexed { i, choice ->
                 val colour: Color? = when {
                     !answered -> null
                     choice == item.target -> CorrectGreen
@@ -152,7 +190,11 @@ private fun PlayArea(s: HeadCopyUiState, onChoose: (String) -> Unit, onReplay: (
                     colors = ButtonDefaults.outlinedButtonColors(disabledContentColor = colour ?: MaterialTheme.colorScheme.onSurfaceVariant),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp),
                 ) {
+                    // The number is the key for it on a hardware keyboard.
+                    Text("${i + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.weight(1f))
                     Text(choice, style = MaterialTheme.typography.titleLarge, fontFamily = FontFamily.Monospace)
+                    Spacer(Modifier.weight(1f))
                 }
             }
             Spacer(Modifier.height(8.dp))

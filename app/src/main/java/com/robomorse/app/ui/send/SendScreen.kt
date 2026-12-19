@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.send
 
+import com.robomorse.app.ui.focusOutline
 import com.robomorse.app.ui.LouderToggle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -138,7 +139,7 @@ fun SendScreen(vm: SendViewModel, sidetone: Sidetone, onBack: () -> Unit) {
                 Slider(
                     state = wpmState,
                     onValueChange = { wpmState.value = it; vm.setPaddleWpm(it.roundToInt()) },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).focusOutline(),
                 )
             }
         }

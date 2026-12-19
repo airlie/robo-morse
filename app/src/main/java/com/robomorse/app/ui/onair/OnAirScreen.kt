@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.onair
 
+import com.robomorse.app.ui.enterRuns
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -61,7 +62,9 @@ private val LOG_KEYS = (('A'..'Z') + ('0'..'9')).toSet()
 fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Back to the screen whenever the step changes, so typing reaches the log even after
+    // the focused button disappears.
+    LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
     BackHandler { vm.finish(onBack) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause("Paused while the app was in the background.") }
 
@@ -71,20 +74,24 @@ fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
             .safeDrawingPadding()
             .focusRequester(focus)
             .focusable()
+            .enterRuns { when { s.phase == OnAirPhase.DONE -> onBack; s.paused -> vm::resume; s.phase == OnAirPhase.READY || s.phase == OnAirPhase.LOGGED -> vm::newContact; else -> null } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Outside the log, keys go to the focused button (Tab to move, Enter to press).
+                val logging = s.phase == OnAirPhase.OVER && !s.paused
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
-                    AndroidKeyEvent.KEYCODE_TAB -> vm.nextField()
+                    AndroidKeyEvent.KEYCODE_TAB -> if (logging) vm.nextField() else return@onPreviewKeyEvent false
                     // Enter with an empty log is ignored, so a stray press never marks every field wrong.
                     AndroidKeyEvent.KEYCODE_ENTER -> when {
-                        s.phase != OnAirPhase.OVER -> vm.continueContact()
-                        s.values.any { it.isNotBlank() } -> vm.check()
+                        s.phase == OnAirPhase.CHECKED -> vm.continueContact()
+                        logging && s.values.any { it.isNotBlank() } -> vm.check()
+                        else -> return@onPreviewKeyEvent false
                     }
                     else -> {
                         val ch = native.unicodeChar.toChar()
-                        if (ch.code == 0) return@onPreviewKeyEvent false
+                        if (!logging || ch.code == 0 || ch.isISOControl()) return@onPreviewKeyEvent false
                         vm.onKey(ch)
                     }
                 }

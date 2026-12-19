@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.ladder
 
+import com.robomorse.app.ui.enterRuns
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
@@ -56,7 +57,9 @@ private val CALLSIGN_KEYS = (('A'..'Z') + ('0'..'9')).toSet()
 fun LadderScreen(vm: LadderViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Back to the screen whenever the step changes, so typing reaches the drill even after
+    // the focused button disappears.
+    LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
     BackHandler { vm.finish(onBack) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause("Paused while the app was in the background.") }
 
@@ -66,17 +69,25 @@ fun LadderScreen(vm: LadderViewModel, onBack: () -> Unit) {
             .safeDrawingPadding()
             .focusRequester(focus)
             .focusable()
+            .enterRuns { when { s.phase == LadderPhase.DONE -> vm::again; s.paused -> vm::resume; s.phase == LadderPhase.READY -> vm::start; else -> null } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Outside an answer, keys go to the focused button (Tab to move, Enter to press).
+                val answering = s.phase == LadderPhase.LISTEN && !s.paused
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
                     // Enter with nothing typed is ignored, so a stray press never scores a blank answer.
-                    AndroidKeyEvent.KEYCODE_ENTER -> if (s.typed.isNotEmpty()) vm.submitNow()
-                    AndroidKeyEvent.KEYCODE_ESCAPE -> if (s.paused) vm.resume() else vm.pause()
+                    AndroidKeyEvent.KEYCODE_ENTER -> if (answering && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    // Escape pauses and resumes during a run; otherwise it goes back.
+                    AndroidKeyEvent.KEYCODE_ESCAPE -> when {
+                        s.phase != LadderPhase.LISTEN && s.phase != LadderPhase.RESULT -> return@onPreviewKeyEvent false
+                        s.paused -> vm.resume()
+                        else -> vm.pause()
+                    }
                     else -> {
                         val ch = native.unicodeChar.toChar()
-                        if (ch.code == 0) return@onPreviewKeyEvent false
+                        if (!answering || ch.code == 0 || ch.isISOControl()) return@onPreviewKeyEvent false
                         vm.onKey(ch)
                     }
                 }

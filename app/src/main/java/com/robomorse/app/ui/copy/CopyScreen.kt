@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.copy
 
+import com.robomorse.app.ui.enterRuns
 import com.robomorse.app.ui.LouderToggle
 import android.view.KeyEvent as AndroidKeyEvent
 import androidx.activity.compose.BackHandler
@@ -55,7 +56,9 @@ import com.robomorse.core.CopyContent
 fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // Back to the screen whenever the step changes, so typing reaches the drill even after
+    // the focused button disappears.
+    LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
     BackHandler { vm.finish(onBack) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.pause("Paused while the app was in the background.") }
 
@@ -65,17 +68,25 @@ fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
             .safeDrawingPadding()
             .focusRequester(focus)
             .focusable()
+            .enterRuns { when { s.phase == CopyPhase.DONE -> onBack; s.paused -> vm::resume; s.phase == CopyPhase.READY -> vm::start; else -> null } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                // Outside an answer, keys go to the focused button (Tab to move, Enter to press).
+                val answering = s.phase == CopyPhase.LISTEN && !s.paused
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
                     // Enter with nothing typed is ignored, so a stray press never scores a blank answer.
-                    AndroidKeyEvent.KEYCODE_ENTER -> if (s.typed.isNotEmpty()) vm.submitNow()
-                    AndroidKeyEvent.KEYCODE_ESCAPE -> if (s.paused) vm.resume() else vm.pause()
+                    AndroidKeyEvent.KEYCODE_ENTER -> if (answering && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    // Escape pauses and resumes during a session; otherwise it goes back.
+                    AndroidKeyEvent.KEYCODE_ESCAPE -> when {
+                        s.phase != CopyPhase.LISTEN && s.phase != CopyPhase.RESULT -> return@onPreviewKeyEvent false
+                        s.paused -> vm.resume()
+                        else -> vm.pause()
+                    }
                     else -> {
                         val ch = native.unicodeChar.toChar()
-                        if (ch.code == 0) return@onPreviewKeyEvent false
+                        if (!answering || ch.code == 0 || ch.isISOControl()) return@onPreviewKeyEvent false
                         vm.onKey(ch)
                     }
                 }
