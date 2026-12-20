@@ -4,6 +4,10 @@ An Android app for learning Morse code (CW) by ear, built around the methods tha
 serious CW training groups use, with an adaptive engine that spends more time on
 what you find hard and less on what you've mastered.
 
+There is also a web version, built from the same code, that runs in a recent browser.
+It has everything except daily reminders and Listen along with the screen locked, and
+keeps your progress in the browser (Settings → Back up moves it between the two).
+
 <p>
   <img src="docs/screenshots/welcome.png" width="200" alt="Welcome screen">
   <img src="docs/screenshots/home.png" width="200" alt="Home screen with daily goal, streak and the listening and sending modes">
@@ -137,13 +141,18 @@ for example on a new phone.
 
 ## Building
 
-Requirements: JDK 17 and the Android SDK (platform 35). Android Studio provides both.
+Requirements: JDK 17 and the Android SDK (platform 37.2). Android Studio provides both.
 
 ```sh
-./gradlew :morse-core:test        # core logic unit tests
-./gradlew :app:assembleDebug      # build the APK
-./gradlew :app:installDebug       # install on a connected device
+./gradlew :morse-core:jvmTest                  # core logic unit tests
+./gradlew :app:assembleDebug                   # build the APK
+./gradlew :app:installDebug                    # install on a connected device
+./gradlew :shared:wasmJsBrowserDevelopmentRun  # run the web app locally
+./gradlew :shared:wasmJsBrowserDistribution    # web app in shared/build/dist/wasmJs/productionExecutable
 ```
+
+The web app is static files: serve that folder from any web server. It needs a browser
+with WebAssembly garbage collection (Chrome and Edge 119+, Firefox 120+, Safari 18.2+).
 
 Minimum Android version: 8.0 (API 26).
 
@@ -152,11 +161,14 @@ Minimum Android version: 8.0 (API 26).
 ```
 morse-core/   Pure Kotlin, no Android: Morse table, PARIS/Farnsworth timing, Koch
               curriculum, learner model and adaptive engine, streaks, send decoder,
-              fist analysis, iambic keyer. Unit-tested.
-app/          Android app (Kotlin, Jetpack Compose, Room, DataStore)
-  audio/      Tone synthesis and playback, low-latency sidetone
-  data/       Database, settings, repository
+              fist analysis, iambic keyer. Unit-tested. JVM and web.
+shared/       The app itself, for Android and the web (Compose Multiplatform)
   ui/         Screens: onboarding, home, practice, summary, stats, settings, send
+  data/       Settings, repository, storage interface
+  audio/      Tone synthesis and the sound, speech and voice interfaces
+  wasmJsMain/ Web: Web Audio, speech, local storage, index.html
+app/          Android: Room, DataStore, AudioTrack playback, low-latency sidetone,
+              speech, reminders, the Listen along service
 PLAN.md       Design document and roadmap
 ```
 

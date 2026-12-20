@@ -16,7 +16,7 @@ import kotlin.coroutines.resume
  * aren't looking at the screen. If the phone has no usable voice, [say] returns false
  * and callers carry on without it.
  */
-class Speaker(context: Context) {
+class AndroidSpeaker(context: Context) : Speaker {
     private val ready = CompletableDeferred<Boolean>()
     private val ids = AtomicInteger()
     private val waiting = mutableMapOf<String, (Boolean) -> Unit>()
@@ -52,7 +52,7 @@ class Speaker(context: Context) {
     }
 
     /** Says [text] and suspends until it has been spoken. False if nothing could be said. */
-    suspend fun say(text: String): Boolean {
+    override suspend fun say(text: String): Boolean {
         val ok = withTimeoutOrNull(3000) { ready.await() } ?: false
         if (!ok) return false
         return suspendCancellableCoroutine { cont ->
@@ -66,11 +66,11 @@ class Speaker(context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         runCatching { tts.stop() }
     }
 
-    fun shutdown() {
+    override fun shutdown() {
         runCatching { tts.shutdown() }
     }
 }

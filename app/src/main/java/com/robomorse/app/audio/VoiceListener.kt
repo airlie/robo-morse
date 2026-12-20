@@ -13,29 +13,18 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
-/** What came of one turn of listening. */
-sealed interface Heard {
-    /** The recognizer's guesses, best first. */
-    data class Words(val guesses: List<String>) : Heard
-    /** Nothing was said before the recognizer gave up. */
-    data object Silence : Heard
-    /** Something was said but not understood. */
-    data object NoMatch : Heard
-    data class Failed(val code: Int) : Heard
-}
-
 /**
  * Listens for one spoken answer with Android's speech recognizer. On Android 12 and up it
  * uses recognition on the phone itself where available; otherwise the system's speech
  * service, asked to work offline if it can.
  */
-class VoiceListener(private val context: Context) {
+class AndroidVoiceListener(private val context: Context) : VoiceListener {
     private var recognizer: SpeechRecognizer? = null
 
-    val onDevice: Boolean
+    override val onDevice: Boolean
         get() = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
-    val available: Boolean
+    override val available: Boolean
         get() = onDevice || SpeechRecognizer.isRecognitionAvailable(context)
 
     private fun create(): SpeechRecognizer =
@@ -47,7 +36,7 @@ class VoiceListener(private val context: Context) {
      * to a partial result while the speaker is still talking, that is returned at once,
      * without waiting for the silence that ends a normal result.
      */
-    suspend fun listen(onReady: () -> Unit = {}, acceptEarly: (List<String>) -> Boolean = { false }): Heard = withContext(Dispatchers.Main) {
+    override suspend fun listen(onReady: () -> Unit, acceptEarly: (List<String>) -> Boolean): Heard = withContext(Dispatchers.Main) {
         val r = recognizer ?: create().also { recognizer = it }
         suspendCancellableCoroutine { cont ->
             r.setRecognitionListener(object : RecognitionListener {
@@ -75,7 +64,7 @@ class VoiceListener(private val context: Context) {
                     val heard = when (error) {
                         SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> Heard.Silence
                         SpeechRecognizer.ERROR_NO_MATCH -> Heard.NoMatch
-                        else -> Heard.Failed(error)
+                        else -> Heard.Failed(error, error.kind())
                     }
                     if (cont.isActive) cont.resume(heard)
                 }
@@ -97,12 +86,20 @@ class VoiceListener(private val context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         runCatching { recognizer?.cancel() }
     }
 
-    fun release() {
+    override fun release() {
         runCatching { recognizer?.destroy() }
         recognizer = null
     }
+}
+
+private fun Int.kind(): VoiceError = when (this) {
+    SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> VoiceError.NETWORK
+    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> VoiceError.PERMISSION
+    SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> VoiceError.BUSY
+    SpeechRecognizer.ERROR_CLIENT -> VoiceError.CLIENT
+    else -> VoiceError.OTHER
 }

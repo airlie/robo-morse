@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Robo Morse: learn Morse code by ear. Free and open source.">
+    <title>Robo Morse</title>
+    <link rel="icon" href="icon.svg" type="image/svg+xml">
+    <style>
+        html, body { margin: 0; height: 100%; background: #10131a; color: #e2e2e9; font-family: system-ui, sans-serif; }
+        #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; padding: 24px; }
+        #loading a { color: #aac7ff; }
+    </style>
+    <script type="application/javascript" src="robomorse.js"></script>
+</head>
+<body>
+<div id="loading">
+    <h1>Robo Morse</h1>
+    <p>Loading… Learn Morse code by ear, in your browser.</p>
+    <noscript><p>Robo Morse needs JavaScript.</p></noscript>
+    <p id="unsupported" hidden>This browser can't run Robo Morse. It needs a recent Chrome, Edge, Firefox or Safari (2024 or later).</p>
+    <p>Also an <a href="https://github.com/airlie/robo-morse/releases/latest">Android app</a> ·
+        <a href="https://github.com/airlie/robo-morse">GitHub</a></p>
+</div>
+<script>
+    // Kotlin/Wasm needs WebAssembly garbage collection (all major browsers since late 2024).
+    if (!(typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,95,1,120,0])))) {
+        document.getElementById('unsupported').hidden = false;
+    }
+</script>
+</body>
+</html>

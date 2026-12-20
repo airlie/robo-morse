@@ -12,9 +12,10 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
 @Entity(tableName = "item_stats")
-data class ItemStatsEntity(
+data class ItemStatsRow(
     @PrimaryKey val symbol: String,
     val acc: Double,
     val rtMs: Double?,
@@ -26,14 +27,14 @@ data class ItemStatsEntity(
 )
 
 @Entity(tableName = "confusion", primaryKeys = ["expected", "answered"])
-data class ConfusionEntity(
+data class ConfusionRow(
     val expected: String,
     val answered: String,
     val count: Int,
 )
 
 @Entity(tableName = "session")
-data class SessionEntity(
+data class SessionRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val mode: String,
     val startedAt: Long,
@@ -47,7 +48,7 @@ data class SessionEntity(
 )
 
 @Entity(tableName = "attempt")
-data class AttemptEntity(
+data class AttemptRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val sessionId: Long,
     val expected: String,
@@ -59,7 +60,7 @@ data class AttemptEntity(
 )
 
 /** Accuracy and response time for one character in one session (for trend charts). */
-data class CharSessionPoint(
+data class CharSessionPointRow(
     val sessionId: Long,
     val startedAt: Long,
     val attempts: Int,
@@ -70,46 +71,46 @@ data class CharSessionPoint(
 @Dao
 interface MorseDao {
     @Query("SELECT * FROM item_stats")
-    suspend fun allStats(): List<ItemStatsEntity>
+    suspend fun allStats(): List<ItemStatsRow>
 
     @Query("SELECT * FROM item_stats")
-    fun statsFlow(): Flow<List<ItemStatsEntity>>
+    fun statsFlow(): Flow<List<ItemStatsRow>>
 
     @Upsert
-    suspend fun upsertStats(stats: List<ItemStatsEntity>)
+    suspend fun upsertStats(stats: List<ItemStatsRow>)
 
     @Query("SELECT * FROM confusion")
-    fun confusionFlow(): Flow<List<ConfusionEntity>>
+    fun confusionFlow(): Flow<List<ConfusionRow>>
 
     @Query("SELECT * FROM confusion WHERE expected = :expected AND answered = :answered")
-    suspend fun confusion(expected: String, answered: String): ConfusionEntity?
+    suspend fun confusion(expected: String, answered: String): ConfusionRow?
 
     @Upsert
-    suspend fun upsertConfusion(c: ConfusionEntity)
+    suspend fun upsertConfusion(c: ConfusionRow)
 
     @Insert
-    suspend fun insertSession(s: SessionEntity): Long
+    suspend fun insertSession(s: SessionRow): Long
 
     @Insert
-    suspend fun insertAttempts(a: List<AttemptEntity>)
+    suspend fun insertAttempts(a: List<AttemptRow>)
 
     @Query("SELECT * FROM session ORDER BY startedAt DESC")
-    fun sessionsFlow(): Flow<List<SessionEntity>>
+    fun sessionsFlow(): Flow<List<SessionRow>>
 
     @Query("SELECT * FROM session WHERE id = :id")
-    suspend fun session(id: Long): SessionEntity?
+    suspend fun session(id: Long): SessionRow?
 
     /** The latest character answers, newest first. */
     @Query("SELECT * FROM attempt ORDER BY id DESC LIMIT :limit")
-    suspend fun recentAttempts(limit: Int): List<AttemptEntity>
+    suspend fun recentAttempts(limit: Int): List<AttemptRow>
 
     // Everything, for exporting.
-    @Query("SELECT * FROM session ORDER BY id") suspend fun allSessions(): List<SessionEntity>
-    @Query("SELECT * FROM attempt ORDER BY id") suspend fun allAttempts(): List<AttemptEntity>
-    @Query("SELECT * FROM confusion") suspend fun allConfusions(): List<ConfusionEntity>
+    @Query("SELECT * FROM session ORDER BY id") suspend fun allSessions(): List<SessionRow>
+    @Query("SELECT * FROM attempt ORDER BY id") suspend fun allAttempts(): List<AttemptRow>
+    @Query("SELECT * FROM confusion") suspend fun allConfusions(): List<ConfusionRow>
 
     @Query("SELECT * FROM session WHERE id > :afterId AND mode = :mode ORDER BY id")
-    suspend fun sessionsAfter(afterId: Long, mode: String): List<SessionEntity>
+    suspend fun sessionsAfter(afterId: Long, mode: String): List<SessionRow>
 
     @Query(
         """
@@ -120,13 +121,13 @@ interface MorseDao {
         GROUP BY a.sessionId ORDER BY s.startedAt
         """,
     )
-    suspend fun charHistory(symbol: String): List<CharSessionPoint>
+    suspend fun charHistory(symbol: String): List<CharSessionPointRow>
 
     @Transaction
     suspend fun saveSession(
-        session: SessionEntity,
-        attempts: List<AttemptEntity>,
-        stats: List<ItemStatsEntity>,
+        session: SessionRow,
+        attempts: List<AttemptRow>,
+        stats: List<ItemStatsRow>,
         confusions: Map<Pair<String, String>, Int>,
     ): Long {
         val id = insertSession(session)
@@ -134,21 +135,21 @@ interface MorseDao {
         upsertStats(stats)
         confusions.forEach { (k, n) ->
             val existing = confusion(k.first, k.second)?.count ?: 0
-            upsertConfusion(ConfusionEntity(k.first, k.second, existing + n))
+            upsertConfusion(ConfusionRow(k.first, k.second, existing + n))
         }
         return id
     }
 
-    @Insert suspend fun insertSessions(s: List<SessionEntity>)
-    @Insert suspend fun insertConfusions(c: List<ConfusionEntity>)
+    @Insert suspend fun insertSessions(s: List<SessionRow>)
+    @Insert suspend fun insertConfusions(c: List<ConfusionRow>)
 
     /** Replaces everything with a restored backup. Session ids are kept so answers stay linked. */
     @Transaction
     suspend fun replaceAll(
-        sessions: List<SessionEntity>,
-        attempts: List<AttemptEntity>,
-        stats: List<ItemStatsEntity>,
-        confusions: List<ConfusionEntity>,
+        sessions: List<SessionRow>,
+        attempts: List<AttemptRow>,
+        stats: List<ItemStatsRow>,
+        confusions: List<ConfusionRow>,
     ) {
         clearAll()
         insertSessions(sessions)
@@ -169,7 +170,7 @@ interface MorseDao {
 }
 
 @Database(
-    entities = [ItemStatsEntity::class, ConfusionEntity::class, SessionEntity::class, AttemptEntity::class],
+    entities = [ItemStatsRow::class, ConfusionRow::class, SessionRow::class, AttemptRow::class],
     version = 1,
     exportSchema = true,
 )
@@ -181,3 +182,44 @@ abstract class MorseDatabase : RoomDatabase() {
             Room.databaseBuilder(context, MorseDatabase::class.java, "robo-morse.db").build()
     }
 }
+
+/** The shared app's [MorseStore], kept in this Room database. Tables and columns are unchanged. */
+class RoomMorseStore(private val dao: MorseDao) : MorseStore {
+    override suspend fun allStats() = dao.allStats().map { it.toModel() }
+    override fun statsFlow() = dao.statsFlow().map { list -> list.map { it.toModel() } }
+    override fun confusionFlow() = dao.confusionFlow().map { list -> list.map { it.toModel() } }
+    override fun sessionsFlow() = dao.sessionsFlow().map { list -> list.map { it.toModel() } }
+    override suspend fun session(id: Long) = dao.session(id)?.toModel()
+    override suspend fun recentAttempts(limit: Int) = dao.recentAttempts(limit).map { it.toModel() }
+    override suspend fun allSessions() = dao.allSessions().map { it.toModel() }
+    override suspend fun allAttempts() = dao.allAttempts().map { it.toModel() }
+    override suspend fun allConfusions() = dao.allConfusions().map { it.toModel() }
+    override suspend fun sessionsAfter(afterId: Long, mode: String) = dao.sessionsAfter(afterId, mode).map { it.toModel() }
+    override suspend fun charHistory(symbol: String) =
+        dao.charHistory(symbol).map { CharSessionPoint(it.sessionId, it.startedAt, it.attempts, it.correct, it.avgRtMs) }
+
+    override suspend fun saveSession(
+        session: SessionEntity,
+        attempts: List<AttemptEntity>,
+        stats: List<ItemStatsEntity>,
+        confusions: Map<Pair<String, String>, Int>,
+    ): Long = dao.saveSession(session.toRow(), attempts.map { it.toRow() }, stats.map { it.toRow() }, confusions)
+
+    override suspend fun replaceAll(
+        sessions: List<SessionEntity>,
+        attempts: List<AttemptEntity>,
+        stats: List<ItemStatsEntity>,
+        confusions: List<ConfusionEntity>,
+    ) = dao.replaceAll(sessions.map { it.toRow() }, attempts.map { it.toRow() }, stats.map { it.toRow() }, confusions.map { it.toRow() })
+
+    override suspend fun clearAll() = dao.clearAll()
+}
+
+private fun ItemStatsRow.toModel() = ItemStatsEntity(symbol, acc, rtMs, bestRtMs, attempts, correct, srsStabilityDays, srsDueMs)
+private fun ItemStatsEntity.toRow() = ItemStatsRow(symbol, acc, rtMs, bestRtMs, attempts, correct, srsStabilityDays, srsDueMs)
+private fun ConfusionRow.toModel() = ConfusionEntity(expected, answered, count)
+private fun ConfusionEntity.toRow() = ConfusionRow(expected, answered, count)
+private fun SessionRow.toModel() = SessionEntity(id, mode, startedAt, endedAt, charWpm, effWpm, attempts, correct, learnedCount, unlocked)
+private fun SessionEntity.toRow() = SessionRow(id, mode, startedAt, endedAt, charWpm, effWpm, attempts, correct, learnedCount, unlocked)
+private fun AttemptRow.toModel() = AttemptEntity(id, sessionId, expected, answered, correct, rtMs, timestamp, inputMethod)
+private fun AttemptEntity.toRow() = AttemptRow(id, sessionId, expected, answered, correct, rtMs, timestamp, inputMethod)

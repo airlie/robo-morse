@@ -14,20 +14,20 @@ import kotlin.math.sin
  * stops within one small audio buffer, with a 5 ms ramp so there are no clicks.
  * Runs its own audio thread between [start] and [stop].
  */
-class Sidetone(private val context: Context) {
-    @Volatile var keyed: Boolean = false
-    @Volatile var pitchHz: Int = 600
-    @Volatile var volume: Float = 0.8f
-    @Volatile var louder: Boolean = false
+class AndroidSidetone(private val context: Context) : Sidetone {
+    @Volatile override var keyed: Boolean = false
+    @Volatile override var pitchHz: Int = 600
+    @Volatile override var volume: Float = 0.8f
+    @Volatile override var louder: Boolean = false
 
     /** Approximate output buffer delay, for display. */
-    @Volatile var bufferMs: Int = 0
+    @Volatile override var bufferMs: Int = 0
         private set
 
     @Volatile private var running = false
     private var thread: Thread? = null
 
-    fun start() {
+    override fun start() {
         if (running) return
         running = true
         thread = Thread({ loop() }, "sidetone").apply {
@@ -36,7 +36,7 @@ class Sidetone(private val context: Context) {
         }
     }
 
-    fun stop() {
+    override fun stop() {
         running = false
         keyed = false
         thread?.join(500)
