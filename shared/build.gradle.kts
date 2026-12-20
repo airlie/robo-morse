@@ -16,6 +16,8 @@ kotlin {
         compileSdk { version = release(37) { minorApiLevel = 2 } }
         minSdk = 26
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+        // Packs the Compose resources (icons, fonts) into the app.
+        androidResources { enable = true }
     }
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
