@@ -33,3 +33,14 @@ class JokesTest {
         assertTrue(items.any { it.lead == null })
     }
 }
+
+class FormatTest {
+    @Test
+    fun fixedRoundsLikePrintf() {
+        assertEquals("2.5", 2.46.fixed(1))
+        assertEquals("3.0", 2.96.fixed(1))
+        assertEquals("12", 11.6.fixed(0))
+        assertEquals("0.0", (-0.01).fixed(1))
+        assertEquals("-1.5", (-1.46).fixed(1))
+    }
+}

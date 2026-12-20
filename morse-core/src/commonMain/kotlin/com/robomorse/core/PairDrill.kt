@@ -36,7 +36,7 @@ class PairDrill(val a: Char, val b: Char, private val random: Random = Random.De
     /** The next prompt: one character, or in the group stage two or three. */
     fun next(): String =
         if (!inGroups) nextChar().toString()
-        else String(CharArray(if (random.nextBoolean()) 2 else 3) { nextChar() })
+        else CharArray(if (random.nextBoolean()) 2 else 3) { nextChar() }.concatToString()
 
     /** The next character, never the same one three times running. */
     private fun nextChar(): Char {

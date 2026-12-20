@@ -26,7 +26,7 @@ class ListenDrill(
     private var last: Char? = null
 
     /** The next [size] characters to play. */
-    fun next(size: Int = 1): String = String(CharArray(size.coerceAtLeast(1)) { pick() })
+    fun next(size: Int = 1): String = CharArray(size.coerceAtLeast(1)) { pick() }.concatToString()
 
     private fun weight(c: Char): Double {
         // Unknown characters count as weak; even well-known ones keep turning up.

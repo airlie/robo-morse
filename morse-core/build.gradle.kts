@@ -1,19 +1,26 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.multiplatform)
 }
 
-java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
-}
-
+// Pure Kotlin, shared by the Android app (through the JVM target) and the web app.
 kotlin {
-    compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
-}
+    jvm {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs {
+        browser { testTask { enabled = false } }
+    }
 
-dependencies {
-    testImplementation(libs.junit)
-    testImplementation(kotlin("test-junit"))
+    sourceSets {
+        commonMain.dependencies {
+            api(libs.kotlinx.datetime)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+    }
 }

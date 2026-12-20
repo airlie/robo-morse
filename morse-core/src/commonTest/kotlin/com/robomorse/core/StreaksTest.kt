@@ -1,12 +1,14 @@
 package com.robomorse.core
 
-import java.time.LocalDate
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.minus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StreaksTest {
-    private val today = LocalDate.of(2026, 11, 26)
-    private fun days(vararg back: Long) = back.map { today.minusDays(it) }.toSet()
+    private val today = LocalDate(2026, 11, 26)
+    private fun days(vararg back: Long) = back.map { today.minus(it.toInt(), DateTimeUnit.DAY) }.toSet()
 
     @Test
     fun consecutiveDays() {

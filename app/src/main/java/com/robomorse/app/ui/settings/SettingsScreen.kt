@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.settings
 
+import com.robomorse.app.data.toLocalDate
 import com.robomorse.app.ui.focusOutline
 import android.Manifest
 import android.os.Build
@@ -252,7 +253,7 @@ fun SettingsScreen(c: AppContainer, onBack: () -> Unit) {
                         info.learnedCount?.let { append(", $it characters learned") }
                         info.exportedAt?.let {
                             append(", saved ")
-                            append(java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate())
+                            append(it.toLocalDate())
                         }
                         info.appVersion?.let { append(" by version $it") }
                         append(".\n\nThis replaces all progress and settings on this phone, except your callsign. It can't be undone.")

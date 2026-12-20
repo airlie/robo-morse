@@ -43,7 +43,7 @@ class PracticeSession(
     val kochOrder: String,
     learnedCount: Int,
     initialStats: Map<Char, ItemStats>,
-    private val nowMs: () -> Long = System::currentTimeMillis,
+    private val nowMs: () -> Long = { kotlin.time.Clock.System.now().toEpochMilliseconds() },
     private val config: EngineConfig = EngineConfig(),
     private val random: Random = Random.Default,
     /** Koch lessons: the group length to start at (see [groupLength]). */
@@ -193,7 +193,7 @@ class PracticeSession(
             } while (tries < 5 && i >= 2 && out[i - 1] == pick && out[i - 2] == pick)
             out[i] = pick
         }
-        return String(out)
+        return out.concatToString()
     }
 
     private fun weightedPick(w: Map<Char, Double>): Char {
@@ -251,12 +251,12 @@ class PracticeSession(
         stats[c] = LearnerModel.record(statsFor(c), r.correct, r.rtMs, config)
         attempts++
         if (r.correct) correct++
-        counts[c] = counts.getOrDefault(c, CharSessionCount()).let {
+        counts[c] = (counts[c] ?: CharSessionCount()).let {
             it.copy(attempts = it.attempts + 1, correct = it.correct + if (r.correct) 1 else 0)
         }
         if (!progress) {
             if (!r.correct && r.answered != null && r.answered != c) {
-                confusions[c to r.answered] = confusions.getOrDefault(c to r.answered, 0) + 1
+                confusions[c to r.answered] = (confusions[c to r.answered] ?: 0) + 1
             }
             return
         }
@@ -272,7 +272,7 @@ class PracticeSession(
             val a = r.answered
             if (a != null && a != c) {
                 val key = c to a
-                confusions[key] = confusions.getOrDefault(key, 0) + 1
+                confusions[key] = (confusions[key] ?: 0) + 1
                 if (a in active && confusionQueue.size < 3) {
                     confusionQueue += key
                     push(recentErrorChars, a, 6)

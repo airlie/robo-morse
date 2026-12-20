@@ -1,5 +1,6 @@
 package com.robomorse.app.data
 
+import kotlinx.datetime.LocalDate
 import com.robomorse.core.ItemStats
 import com.robomorse.core.PracticeMode
 import com.robomorse.core.SessionSummary
@@ -8,9 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
 
 fun ItemStatsEntity.toCore() = ItemStats(
     symbol = symbol.first(),
@@ -34,7 +32,6 @@ fun ItemStats.toEntity() = ItemStatsEntity(
     srsDueMs = srsDueMs,
 )
 
-fun Long.toLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()
 
 /** One answered character, as logged during a session. */
 data class LoggedAttempt(
@@ -74,7 +71,7 @@ class Repository(private val dao: MorseDao, val settings: SettingsRepository) {
         root.put("format", EXPORT_FORMAT)
         root.put("appVersion", appVersion)
         root.put("exportedAt", System.currentTimeMillis())
-        root.put("timeZone", ZoneId.systemDefault().id)
+        root.put("timeZone", timeZoneId())
         root.put("preferences", settings.exportPreferences())
         root.put(
             "stats",

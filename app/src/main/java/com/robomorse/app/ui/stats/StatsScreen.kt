@@ -1,5 +1,8 @@
 package com.robomorse.app.ui.stats
 
+import com.robomorse.app.data.shortLabel
+import com.robomorse.app.data.minusDays
+import com.robomorse.app.data.today
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,8 +79,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 data class StatsState(
     val settings: Settings = Settings(),
@@ -190,9 +191,9 @@ private fun androidx.compose.foundation.layout.RowScope.Cell(t: String) =
 @Composable
 private fun Overview(s: StatsState, learned: List<Char>, scale: SpeedScale) {
     val totalMin = s.sessions.sumOf { (it.endedAt - it.startedAt) / 60_000.0 }
-    val weekAgo = LocalDate.now().minusDays(7)
+    val weekAgo = today().minusDays(7)
     // Accuracy is per character, so copy sessions (scored per word) are left out.
-    val recent = s.sessions.filter { it.startedAt.toLocalDate().isAfter(weekAgo) && it.mode !in WHOLE_ITEM_MODES }
+    val recent = s.sessions.filter { it.startedAt.toLocalDate() > weekAgo && it.mode !in WHOLE_ITEM_MODES }
     val recentAcc = recent.sumOf { it.correct }.toDouble() / recent.sumOf { it.attempts }.coerceAtLeast(1)
     val solid = learned.count { ch -> s.stats[ch]?.let { LearnerModel.mastery(it, scale) >= MasteryTier.SOLID.min } == true }
     val fastest = learned.mapNotNull { ch -> s.stats[ch]?.bestRtMs?.let { ch to it } }.minByOrNull { it.second }
@@ -250,10 +251,9 @@ private fun SpeedHistory(sessions: List<SessionEntity>) {
                 drawPath(wpmPath, line, style = Stroke(width = 2.dp.toPx()))
                 drawPath(accPath, acc, style = Stroke(width = 2.dp.toPx()))
             }
-            val fmt = DateTimeFormatter.ofPattern("MMM d")
             Row(Modifier.fillMaxWidth()) {
-                Text(points.first().startedAt.toLocalDate().format(fmt), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
-                Text(points.last().startedAt.toLocalDate().format(fmt), style = MaterialTheme.typography.labelSmall)
+                Text(points.first().startedAt.toLocalDate().shortLabel(), style = MaterialTheme.typography.labelSmall, modifier = Modifier.weight(1f))
+                Text(points.last().startedAt.toLocalDate().shortLabel(), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -394,7 +394,7 @@ fun CharacterDetailScreen(
                 Line("Times heard", "${st.attempts} (${st.correct} correct)")
                 Line(
                     "Next review",
-                    if (st.srsStabilityDays <= 0) "–" else st.srsDueMs.toLocalDate().format(DateTimeFormatter.ofPattern("MMM d")),
+                    if (st.srsStabilityDays <= 0) "–" else st.srsDueMs.toLocalDate().shortLabel(),
                 )
             }
         }

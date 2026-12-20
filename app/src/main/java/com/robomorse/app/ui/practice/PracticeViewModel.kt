@@ -1,5 +1,6 @@
 package com.robomorse.app.ui.practice
 
+import com.robomorse.app.data.today
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.robomorse.app.AppContainer
@@ -27,7 +28,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
 
 /** A filled group is scored after this long, leaving a moment to change a letter. */
 private const val SUBMIT_GRACE_MS = 600L
@@ -163,7 +163,7 @@ class PracticeViewModel(
             settings = c.settings.current()
             if (settings.kochPaceMs > 0) pacer = GroupPacer(settings.kochPaceMs.toDouble())
             val stats = c.repository.loadStats()
-            val today = minutesByDay(c.repository.sessions.first())[LocalDate.now()] ?: 0.0
+            val today = minutesByDay(c.repository.sessions.first())[today()] ?: 0.0
             // Each lesson warms up one step below where the last one got to.
             session = PracticeSession(
                 mode, settings.kochOrder, settings.learnedCount, stats,

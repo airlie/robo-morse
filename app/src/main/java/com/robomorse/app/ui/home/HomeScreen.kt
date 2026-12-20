@@ -1,5 +1,7 @@
 package com.robomorse.app.ui.home
 
+import com.robomorse.app.data.daysUntil
+import com.robomorse.app.data.today
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,8 +56,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 
 data class HomeState(
     val settings: Settings = Settings(),
@@ -81,7 +81,7 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     }
 
     val state: StateFlow<HomeState> = combine(c.settings.settings, c.repository.stats, c.repository.sessions) { s, stats, sessions ->
-        val today = LocalDate.now()
+        val today = today()
         val days = practiceDays(sessions)
         val scale = SpeedScale.from(stats.values)
         val learned = Curriculum.learned(s.kochOrder, s.learnedCount)
@@ -93,7 +93,7 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
             streak = Streaks.compute(days, today),
             daysThisWeek = Streaks.daysThisWeek(days, today),
             nextGoal = nearestGoal(mastery, s),
-            daysAway = sessions.maxOfOrNull { it.endedAt }?.let { ChronoUnit.DAYS.between(it.toLocalDate(), today).toInt() },
+            daysAway = sessions.maxOfOrNull { it.endedAt }?.let { it.toLocalDate().daysUntil(today) },
             loaded = true,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), HomeState())

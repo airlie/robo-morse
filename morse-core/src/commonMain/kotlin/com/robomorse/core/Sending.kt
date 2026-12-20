@@ -154,7 +154,7 @@ object FistAnalyzer {
         val parts = mutableListOf<Pair<FistPart, Double>>() // part to weight
         dahRatio?.let { r ->
             val s = band(abs(r - 3), tol = 0.3, span = 1.0)
-            parts += FistPart("Dah length", s, "%.1f× a dit (ideal 3)".format(r)) to 30.0
+            parts += FistPart("Dah length", s, "${r.fixed(1)}× a dit (ideal 3)") to 30.0
         }
         // Most letters have several elements, so most short gaps should be inside letters.
         // If almost none are, the sender is pausing so long that letters fall apart.
@@ -164,16 +164,16 @@ object FistAnalyzer {
             parts += FistPart("Gaps inside letters", 20, "letters breaking apart") to 25.0
         } else eg?.let { e ->
             val s = band(abs(e - 1), tol = 0.15, span = 0.8)
-            parts += FistPart("Gaps inside letters", s, "%.1f dits (ideal 1)".format(e)) to 25.0
+            parts += FistPart("Gaps inside letters", s, "${e.fixed(1)} dits (ideal 1)") to 25.0
         }
         cg?.let { g ->
             // Too short runs letters together; a little long is fine (that's Farnsworth spacing).
             val s = if (g < 3) band(3 - g, tol = 0.3, span = 1.2) else band(g - 3, tol = 1.5, span = 2.0)
-            parts += FistPart("Gaps between letters", s, "%.1f dits (ideal 3)".format(g)) to 15.0
+            parts += FistPart("Gaps between letters", s, "${g.fixed(1)} dits (ideal 3)") to 15.0
         }
         if (cvs.isNotEmpty()) {
             val s = band(variability, tol = 0.08, span = 0.3)
-            parts += FistPart("Evenness", s, "%.0f%% variation".format(variability * 100)) to 30.0
+            parts += FistPart("Evenness", s, "${(variability * 100).fixed(0)}% variation") to 30.0
         }
         // Blend the weighted average with the weakest part, so one clear problem
         // can't hide behind three good parts.
@@ -201,8 +201,8 @@ object FistAnalyzer {
         val worst = parts.minByOrNull { it.score } ?: return "Keep sending: a few more letters are needed for a score."
         if (worst.score >= 85) return "Nice, even rhythm. Try a little faster, or longer words."
         return when (worst.name) {
-            "Dah length" -> if ((dah ?: 3.0) < 3) "Hold your dahs longer: they're %.1f× a dit; aim for 3×.".format(dah)
-            else "Shorten your dahs a little: they're %.1f× a dit; aim for 3×.".format(dah)
+            "Dah length" -> if ((dah ?: 3.0) < 3) "Hold your dahs longer: they're ${dah?.fixed(1)}× a dit; aim for 3×."
+            else "Shorten your dahs a little: they're ${dah?.fixed(1)}× a dit; aim for 3×."
             "Gaps inside letters" -> if ((eg ?: 1.0) > 1) "Close up the gaps inside each letter: lift and press again quickly."
             else "Leave a tiny pause between the dits and dahs of a letter."
             "Gaps between letters" -> if ((cg ?: 3.0) < 3) "Pause a little longer between letters so they don't run together."

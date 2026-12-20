@@ -87,7 +87,7 @@ class ReminderReceiver : BroadcastReceiver() {
             try {
                 val s = app.container.settings.current()
                 val sessions = app.container.repository.sessions.first()
-                if (LocalDate.now() !in practiceDays(sessions)) {
+                if (com.robomorse.app.data.today() !in practiceDays(sessions)) {
                     val plan = s.practicePlan.ifBlank { "A short session now beats a long one later." }
                     Reminders.notify(context, plan)
                 }
