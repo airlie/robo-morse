@@ -1,0 +1,35 @@
+package com.robomorse.core
+
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class JokesTest {
+    @Test
+    fun everyPunchlineCanBeKeyedAndIsShort() {
+        for ((setup, punchline) in Jokes.all) {
+            assertTrue(setup.isNotBlank())
+            assertTrue(punchline.all { it == ' ' || MorseCode.patternOf(it) != null }, "can't key: $punchline")
+            assertEquals(punchline.uppercase(), punchline)
+            assertTrue(punchline.split(' ').size <= 6, "too long: $punchline")
+        }
+        assertEquals(Jokes.all.size, Jokes.all.map { it.second }.distinct().size)
+    }
+
+    @Test
+    fun aJokeItemLeadsWithItsSetup() {
+        val item = ListenContent.random(ListenKind.JOKES, Random(1))
+        val setup = assertNotNull(item.lead)
+        assertEquals(item.sound, Jokes.all.first { it.first == setup }.second)
+    }
+
+    @Test
+    fun jokesMixWithOtherKinds() {
+        val mix = ListenMix(ListenDrill("KM".toList(), emptyMap()), Random(3))
+        val items = (1..40).map { mix.next(setOf(ListenKind.JOKES, ListenKind.WORDS), 1) }
+        assertTrue(items.any { it.lead != null })
+        assertTrue(items.any { it.lead == null })
+    }
+}

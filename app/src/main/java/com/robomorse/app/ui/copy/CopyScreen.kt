@@ -28,6 +28,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +59,8 @@ import com.robomorse.core.CopyContent
 fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
+    // True when no button is highlighted: Enter then answers, instead of pressing the button.
+    var rootFocused by remember { mutableStateOf(false) }
     // Back to the screen whenever the step changes, so typing reaches the drill even after
     // the focused button disappears.
     LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
@@ -67,6 +72,7 @@ fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
             .fillMaxSize()
             .safeDrawingPadding()
             .focusRequester(focus)
+            .onFocusChanged { rootFocused = it.isFocused }
             .focusable()
             .enterRuns { when { s.phase == CopyPhase.DONE -> onBack; s.paused -> vm::resume; s.phase == CopyPhase.READY -> vm::start; else -> null } }
             .onPreviewKeyEvent { e ->
@@ -77,7 +83,7 @@ fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE)
                     // Enter with nothing typed is ignored, so a stray press never scores a blank answer.
-                    AndroidKeyEvent.KEYCODE_ENTER -> if (answering && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    AndroidKeyEvent.KEYCODE_ENTER -> if (answering && rootFocused && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
                     // Escape pauses and resumes during a session; otherwise it goes back.
                     AndroidKeyEvent.KEYCODE_ESCAPE -> when {
                         s.phase != CopyPhase.LISTEN && s.phase != CopyPhase.RESULT -> return@onPreviewKeyEvent false
@@ -110,7 +116,7 @@ fun CopyScreen(vm: CopyViewModel, onBack: () -> Unit) {
                 s.paused -> PausedCard(s.pauseReason, onResume = vm::resume, onEnd = { vm.finish(onBack) })
                 s.phase == CopyPhase.READY -> ReadyCard(s, onStart = vm::start)
                 s.phase == CopyPhase.RESULT -> ResultArea(s)
-                else -> AnswerArea(s, onReplay = vm::replay, onSkip = vm::submitNow)
+                else -> AnswerArea(s, onReplay = { vm.replay(); runCatching { focus.requestFocus() } }, onSkip = vm::submitNow)
             }
         }
 

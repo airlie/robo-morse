@@ -133,13 +133,18 @@ class LadderViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
+    /** A while without a key: pause. A half-typed callsign gets longer and is never scored by the timer. */
     private fun armIdle() {
         idleJob?.cancel()
+        val partial = _state.value.typed.isNotEmpty()
         idleJob = viewModelScope.launch {
-            delay(15_000)
+            delay(if (partial) 30_000 else 15_000)
             val s = _state.value
             if (s.phase != LadderPhase.LISTEN || s.paused) return@launch
-            if (s.typed.isEmpty()) pause("No answer for 15 seconds, so the run is paused.") else submit()
+            pause(
+                if (s.typed.isEmpty()) "No answer for 15 seconds, so the run is paused."
+                else "No key pressed for 30 seconds, so the run is paused. That callsign isn't scored.",
+            )
         }
     }
 
@@ -160,6 +165,7 @@ class LadderViewModel(private val c: AppContainer) : ViewModel() {
         val s = _state.value
         if (s.phase != LadderPhase.LISTEN || s.paused || s.playing || !soundStarted) return
         _state.update { it.copy(replayed = true) }
+        idleJob?.cancel() // restarted once the sound has finished
         viewModelScope.launch {
             play(target, ladder.wpm)
             armIdle()

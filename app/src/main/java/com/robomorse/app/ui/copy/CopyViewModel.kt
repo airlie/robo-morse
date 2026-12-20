@@ -176,14 +176,21 @@ class CopyViewModel(private val c: AppContainer) : ViewModel() {
         }
     }
 
-    /** Fifteen seconds without a key: score what's there, or pause if nothing was typed. */
+    /**
+     * A while without a key: pause. A half-typed word gets longer and is never scored by
+     * the timer, since the learner may still be thinking.
+     */
     private fun armIdle() {
         idleJob?.cancel()
+        val partial = _state.value.typed.isNotEmpty()
         idleJob = viewModelScope.launch {
-            delay(15_000)
+            delay(if (partial) 30_000 else 15_000)
             val s = _state.value
             if (s.phase != CopyPhase.LISTEN || s.paused) return@launch
-            if (s.typed.isEmpty()) pause("No answer for 15 seconds, so practice is paused.") else submit()
+            pause(
+                if (s.typed.isEmpty()) "No answer for 15 seconds, so practice is paused."
+                else "No key pressed for 30 seconds, so practice is paused. That word isn't scored.",
+            )
         }
     }
 
@@ -203,6 +210,7 @@ class CopyViewModel(private val c: AppContainer) : ViewModel() {
     fun replay() {
         val s = _state.value
         if (s.phase != CopyPhase.LISTEN || s.paused || s.playing || !soundStarted) return
+        idleJob?.cancel() // restarted once the sound has finished
         viewModelScope.launch {
             play(target)
             armIdle()

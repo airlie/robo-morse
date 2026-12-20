@@ -118,6 +118,10 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
         Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val text = s.text
+                s.lead?.let {
+                    Text(it, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(16.dp))
+                }
                 when {
                     s.problem != null -> Text(s.problem!!, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
                     !s.running -> Text(
@@ -132,14 +136,20 @@ fun ListenScreen(c: AppContainer, onBack: () -> Unit) {
                     else -> {
                         Text(
                             text,
-                            fontSize = if (text.length <= 3) 96.sp else 56.sp,
+                            fontSize = when {
+                                text.length <= 3 -> 96.sp
+                                text.length <= 8 -> 56.sp
+                                else -> 32.sp // a joke's punchline
+                            },
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace,
+                            textAlign = TextAlign.Center,
                         )
                         s.meaning?.let {
                             Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                         }
-                        if (!text.startsWith("<")) {
+                        // The dits and dahs of a whole punchline would be too long to read.
+                        if (!text.startsWith("<") && text.length <= 8) {
                             Spacer(Modifier.height(12.dp))
                             MorsePattern(text, if (text.length <= 3) 12.dp else 5.dp, MaterialTheme.colorScheme.primary)
                         }

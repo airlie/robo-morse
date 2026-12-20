@@ -31,6 +31,9 @@ import java.time.LocalDate
 
 /** A filled group is scored after this long, leaving a moment to change a letter. */
 private const val SUBMIT_GRACE_MS = 600L
+/** Pause after this long with nothing typed, or [PARTIAL_IDLE_MS] with part of a group typed. */
+private const val IDLE_MS = 10_000L
+private const val PARTIAL_IDLE_MS = 30_000L
 private const val LOG_TAG = "RoboMorse"
 /** How much to slow the effective speed once accuracy drops off late in a session. */
 private const val FATIGUE_SLOWDOWN_WPM = 2
@@ -290,15 +293,23 @@ class PracticeViewModel(
     }
 
     /**
-     * Ten seconds without a key press: if something was typed, score it; if nothing
-     * was, the learner has probably been interrupted, so pause instead of scoring.
+     * A while without a key press means the learner has probably been interrupted, so
+     * practice pauses and the group isn't scored. A half-typed group gets longer, since the
+     * last few letters can take some thought, and the timer never scores it: blanks the
+     * learner didn't choose to leave would count as misses.
      */
     private fun armIdleTimer() {
         idleJob?.cancel()
+        val partial = keys.isNotEmpty()
         idleJob = viewModelScope.launch {
-            delay(10_000)
+            delay(if (partial) PARTIAL_IDLE_MS else IDLE_MS)
             if (_state.value.phase != Phase.ANSWERING || _state.value.paused) return@launch
-            if (keys.isEmpty()) pause("No answer for 10 seconds, so practice is paused.") else submit()
+            when {
+                keys.isEmpty() -> pause("No answer for 10 seconds, so practice is paused.")
+                keys.size < prompt.length -> pause("No key pressed for 30 seconds, so practice is paused. That group isn't scored.")
+                // A full group waiting on a letter being changed.
+                else -> submit()
+            }
         }
     }
 
@@ -306,6 +317,7 @@ class PracticeViewModel(
         val s = _state.value
         if (!s.acceptingInput || s.playing) return
         replayed = true
+        idleJob?.cancel() // the timer restarts once the sound has finished
         replayJob = viewModelScope.launch {
             play(prompt)
             armIdleTimer()

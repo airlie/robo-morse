@@ -9,13 +9,21 @@ enum class ListenKind(val label: String) {
     ABBREVIATIONS("Abbreviations"),
     Q_CODES("Q codes"),
     PROSIGNS("Prosigns"),
+    JOKES("Jokes"),
 }
 
 /**
  * One thing to play: [sound] is what the player keys (prosigns in angle brackets),
  * [shown] what the screen shows, and [spoken] what text-to-speech says as its name.
  */
-data class ListenItem(val sound: String, val shown: String, val spoken: String, val meaning: String? = null)
+data class ListenItem(
+    val sound: String,
+    val shown: String,
+    val spoken: String,
+    val meaning: String? = null,
+    /** Said and shown before the sound: a joke's setup, whose punchline is the sound. */
+    val lead: String? = null,
+)
 
 object ListenContent {
     /** Prosigns: letters run together with no gap, and what each means. */
@@ -47,6 +55,9 @@ object ListenContent {
             }
         ListenKind.PROSIGNS -> prosigns.random(random).let { (p, meaning) ->
             ListenItem("<$p>", "<$p>", "${spelled(p)}. $meaning", meaning)
+        }
+        ListenKind.JOKES -> Jokes.all.random(random).let { (setup, punchline) ->
+            ListenItem(punchline, punchline, punchline.lowercase(), lead = setup)
         }
     }
 }

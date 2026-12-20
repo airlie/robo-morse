@@ -33,6 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +65,8 @@ private val LOG_KEYS = (('A'..'Z') + ('0'..'9')).toSet()
 fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
+    // True when no button is highlighted: Enter then answers, instead of pressing the button.
+    var rootFocused by remember { mutableStateOf(false) }
     // Back to the screen whenever the step changes, so typing reaches the log even after
     // the focused button disappears.
     LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
@@ -73,6 +78,7 @@ fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
             .fillMaxSize()
             .safeDrawingPadding()
             .focusRequester(focus)
+            .onFocusChanged { rootFocused = it.isFocused }
             .focusable()
             .enterRuns { when { s.phase == OnAirPhase.DONE -> onBack; s.paused -> vm::resume; s.phase == OnAirPhase.READY || s.phase == OnAirPhase.LOGGED -> vm::newContact; else -> null } }
             .onPreviewKeyEvent { e ->
@@ -85,8 +91,8 @@ fun OnAirScreen(vm: OnAirViewModel, onBack: () -> Unit) {
                     AndroidKeyEvent.KEYCODE_TAB -> if (logging) vm.nextField() else return@onPreviewKeyEvent false
                     // Enter with an empty log is ignored, so a stray press never marks every field wrong.
                     AndroidKeyEvent.KEYCODE_ENTER -> when {
-                        s.phase == OnAirPhase.CHECKED -> vm.continueContact()
-                        logging && s.values.any { it.isNotBlank() } -> vm.check()
+                        s.phase == OnAirPhase.CHECKED && rootFocused -> vm.continueContact()
+                        logging && rootFocused && s.values.any { it.isNotBlank() } -> vm.check()
                         else -> return@onPreviewKeyEvent false
                     }
                     else -> {

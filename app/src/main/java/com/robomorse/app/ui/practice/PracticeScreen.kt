@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
@@ -65,6 +66,8 @@ import com.robomorse.core.PracticeMode
 fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFinished: (Boolean) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
+    // True when no button is highlighted: Enter then answers, instead of pressing the button.
+    var rootFocused by remember { mutableStateOf(false) }
     // Back to the screen whenever the step changes, so typing reaches the lesson even after
     // the focused button disappears.
     LaunchedEffect(s.phase, s.paused) { runCatching { focus.requestFocus() } }
@@ -77,6 +80,7 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
             .fillMaxSize()
             .safeDrawingPadding()
             .focusRequester(focus)
+            .onFocusChanged { rootFocused = it.isFocused }
             .focusable()
             .enterRuns { when { s.phase == Phase.SAVING || s.phase == Phase.FINISHED -> null; s.paused -> vm::resume; s.phase == Phase.READY -> vm::start; else -> null } }
             .onPreviewKeyEvent { e ->
@@ -86,8 +90,11 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
                 val native = e.nativeKeyEvent
                 when (native.keyCode) {
                     AndroidKeyEvent.KEYCODE_DEL -> vm.onKey(BACKSPACE, native.eventTime, hardware = true)
-                    // Enter or space with nothing typed is ignored, so a stray press never scores a blank group.
-                    AndroidKeyEvent.KEYCODE_ENTER, AndroidKeyEvent.KEYCODE_SPACE -> if (answering && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    // Enter scores the group early, but only once something is typed, and not while a
+                    // button such as Replay is highlighted: then Enter presses that button.
+                    AndroidKeyEvent.KEYCODE_ENTER -> if (answering && rootFocused && s.typed.isNotEmpty()) vm.submitNow() else return@onPreviewKeyEvent false
+                    // Space does nothing while answering, so a habit of typing spaces never cuts a group short.
+                    AndroidKeyEvent.KEYCODE_SPACE -> if (!(answering && rootFocused)) return@onPreviewKeyEvent false
                     // Escape pauses and resumes during a lesson; otherwise it goes back.
                     AndroidKeyEvent.KEYCODE_ESCAPE -> when {
                         s.phase == Phase.LOADING || s.phase == Phase.READY || s.phase == Phase.SAVING || s.phase == Phase.FINISHED -> return@onPreviewKeyEvent false
@@ -128,7 +135,7 @@ fun PracticeScreen(vm: PracticeViewModel, onSwitch: (PracticeMode) -> Unit, onFi
                 s.rest != null -> RestCard(s.rest ?: 0)
                 s.phase == Phase.FOCUS_INTRO -> FocusIntroCard(s, onSkip = vm::skipFocus)
                 s.phase == Phase.FOCUS_DONE -> FocusDoneCard(s.focusResult)
-                else -> AnswerArea(s, onReplay = vm::replay, onSkip = vm::submitNow, onEdit = vm::editSlot, onSkipFocus = vm::skipFocus)
+                else -> AnswerArea(s, onReplay = { vm.replay(); runCatching { focus.requestFocus() } }, onSkip = vm::submitNow, onEdit = vm::editSlot, onSkipFocus = vm::skipFocus)
             }
         }
 
@@ -415,7 +422,7 @@ private fun AnswerArea(
                             emphasized = s.reviewIndex == i,
                         )
                         Text(
-                            if (r.correct) r.rtMs?.let { "${it.toInt()} ms" } ?: "✓" else "you: ${r.answered ?: "–"}",
+                            if (r.correct) r.rtMs?.let { "${it.toInt()} ms" } ?: "✓" else r.answered?.let { a -> "you: $a" } ?: "no answer",
                             style = MaterialTheme.typography.labelMedium,
                             color = if (r.correct) MaterialTheme.colorScheme.onSurfaceVariant else WrongRed,
                         )

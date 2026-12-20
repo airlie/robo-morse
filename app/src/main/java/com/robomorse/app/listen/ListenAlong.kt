@@ -28,6 +28,8 @@ data class ListenState(
     /** True once the name has been said (or straight away when the name comes first). */
     val revealed: Boolean = false,
     /** What an abbreviation, Q code or prosign means. */
+    /** A joke's setup, shown while its punchline plays. */
+    val lead: String? = null,
     val meaning: String? = null,
     val items: Int = 0,
     val startedAt: Long = 0,
@@ -52,7 +54,7 @@ class ListenAlong(private val app: Context, private val c: AppContainer) {
             try {
                 loop()
             } finally {
-                _state.update { it.copy(running = false, text = null) }
+                _state.update { it.copy(running = false, text = null, lead = null) }
                 c.player.stop()
                 c.speaker.stop()
                 app.stopService(Intent(app, ListenService::class.java))
@@ -79,7 +81,7 @@ class ListenAlong(private val app: Context, private val c: AppContainer) {
                 _state.update { it.copy(problem = "This phone has no text-to-speech voice, so names can't be said.") }
                 return
             }
-            _state.update { it.copy(items = it.items + 1, text = null, meaning = null, revealed = false) }
+            _state.update { it.copy(items = it.items + 1, text = null, meaning = null, lead = null, revealed = false) }
             delay(GAP_MS)
         }
     }
@@ -92,9 +94,16 @@ class ListenAlong(private val app: Context, private val c: AppContainer) {
             _state.update { it.copy(revealed = true) }
             return c.speaker.say(item.spoken)
         }
-        _state.update { it.copy(text = item.shown, meaning = item.meaning, revealed = false) }
+        _state.update { it.copy(text = item.shown, meaning = item.meaning, lead = item.lead, revealed = false) }
         val think = ListenDrill.thinkMs(item.shown.length)
-        when (s.listenOrder) {
+        item.lead?.let { setup ->
+            // A joke: the setup first, said unless nothing is to be said, then the punchline in Morse.
+            if (s.listenOrder == 2) delay(1500L + 50L * setup.length) else if (!c.speaker.say(setup)) return false
+            delay(700)
+        }
+        // Saying a punchline before its sound would spoil it.
+        val order = if (item.lead != null && s.listenOrder == 1) 0 else s.listenOrder
+        when (order) {
             1 -> {
                 if (!name()) return false
                 delay(400)
