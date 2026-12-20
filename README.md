@@ -4,7 +4,7 @@ An Android app for learning Morse code (CW) by ear, built around the methods tha
 serious CW training groups use, with an adaptive engine that spends more time on
 what you find hard and less on what you've mastered.
 
-There is also a web version, built from the same code, that runs in a recent browser.
+There is also a [web version](https://airlie.github.io/robo-morse/), built from the same code, that runs in a recent browser.
 It has everything except daily reminders and Listen along with the screen locked, and
 keeps your progress in the browser (Settings → Back up moves it between the two).
 
@@ -151,7 +151,8 @@ Requirements: JDK 17 and the Android SDK (platform 37.2). Android Studio provide
 ./gradlew :shared:wasmJsBrowserDistribution    # web app in shared/build/dist/wasmJs/productionExecutable
 ```
 
-The web app is static files: serve that folder from any web server. It needs a browser
+The web app is static files: serve that folder from any web server. Publishing a GitHub
+release also publishes it to GitHub Pages (the "Web app" workflow). It needs a browser
 with WebAssembly garbage collection (Chrome and Edge 119+, Firefox 120+, Safari 18.2+).
 
 Minimum Android version: 8.0 (API 26).
