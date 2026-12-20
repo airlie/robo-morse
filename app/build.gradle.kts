@@ -16,8 +16,8 @@ android {
         applicationId = "com.robomorse.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "0.1.11"
+        versionCode = 13
+        versionName = "0.1.12"
     }
 
     // Release signing comes from the developer's own ~/.gradle/gradle.properties
