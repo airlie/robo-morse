@@ -321,8 +321,8 @@ class PracticeSession(
         if (unlockWindow.size < config.unlockWindow) return false
         val windowAcc = unlockWindow.count { it }.toDouble() / unlockWindow.size
         if (windowAcc < config.unlockAccuracy) return false
-        val scale = speedScale()
-        if (active.any { LearnerModel.mastery(statsFor(it), scale, config) < config.unlockMinMastery }) return false
+        // Accuracy alone: a character you copy reliably but slowly doesn't hold up the next one.
+        if (active.any { LearnerModel.accuracyMastery(statsFor(it), config) < config.unlockMinMastery }) return false
         // A Koch lesson first builds back up to longer groups.
         if (mode == PracticeMode.KOCH && groupLength < UNLOCK_MIN_GROUP_LENGTH) return false
         return statsFor(active.last()).acc >= config.unlockNewestAccuracy

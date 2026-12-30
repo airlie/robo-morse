@@ -66,6 +66,18 @@ class PracticeSessionTest {
     }
 
     @Test
+    fun oneSlowCharacterDoesntBlockUnlock() {
+        // Like a learner who copies N reliably but well behind the others.
+        val stats = "KMURESNAPTL".associate { c ->
+            c to ItemStats(c, acc = 0.98, rtMs = if (c == 'N') 2300.0 else 900.0, attempts = 200, correct = 196)
+        }
+        val s = session(learned = 11, stats = stats)
+        answerAll(s, 60, rt = 900.0) { true }
+        assertEquals('W', s.nextCharacter())
+        assertTrue(s.unlockReady())
+    }
+
+    @Test
     fun noUnlockWhenStruggling() {
         val s = session()
         answerAll(s, 60) { it != 'M' }

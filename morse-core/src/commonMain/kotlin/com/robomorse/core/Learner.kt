@@ -24,6 +24,7 @@ data class EngineConfig(
     val rollingWindow: Int = 30,
     val unlockWindow: Int = 50,
     val unlockAccuracy: Double = 0.90,
+    /** Each character in play needs this [LearnerModel.accuracyMastery] before the next one is offered. Speed doesn't count. */
     val unlockMinMastery: Double = 0.6,
     val unlockNewestAccuracy: Double = 0.85,
     val srsGrowth: Double = 2.2,
@@ -103,7 +104,11 @@ object LearnerModel {
 
     /** Mastery 0..1: accuracy squared, scaled by speed, discounted while data is thin. */
     fun mastery(s: ItemStats, scale: SpeedScale, config: EngineConfig = EngineConfig()): Double =
-        s.acc * s.acc * (0.6 + 0.4 * scale.factor(s.rtMs)) * confidence(s.attempts, config)
+        accuracyMastery(s, config) * (0.6 + 0.4 * scale.factor(s.rtMs))
+
+    /** Mastery leaving speed out: accuracy squared, discounted while data is thin. */
+    fun accuracyMastery(s: ItemStats, config: EngineConfig = EngineConfig()): Double =
+        s.acc * s.acc * confidence(s.attempts, config)
 
     /**
      * Updates the spaced-repetition schedule after a session in which the item was
